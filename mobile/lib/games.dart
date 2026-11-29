@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'model.dart';
+import 'effects.dart';
 
 class GameInfo { const GameInfo(this.id,this.icon,this.title,this.tag,this.description); final String id,icon,title,tag,description; }
 const games=[
@@ -13,11 +14,93 @@ const games=[
   GameInfo('gono','✦','Страж сигнала','Торможение реакции','Коснись луны и удержись от нажатия на метеор.'),
 ];
 
-class EggScreen extends StatefulWidget { const EggScreen({super.key,required this.s,required this.play}); final ValleyState s; final void Function(String) play; @override State<EggScreen> createState()=>_EggScreenState(); }
-class _EggScreenState extends State<EggScreen> {
-  final random=Random(); HatchResult? reward; bool busy=false; Offset? down;
-  void hit() async { if(busy || reward!=null)return; busy=true; final tier=widget.s.tier; final result=widget.s.hitEgg(random); widget.play(result!=null?'egg_hatch':widget.s.tier!=tier?'egg_upgrade':'egg_tap_tier$tier'); setState((){}); await Future<void>.delayed(const Duration(milliseconds:200)); if(!mounted)return; setState((){reward=result;busy=false;}); }
-  @override Widget build(BuildContext context)=>Scaffold(body:Stack(fit:StackFit.expand,children:[Image.asset(reward==null?'assets/backgrounds/bg_egg_opening.webp':'assets/backgrounds/bg_egg_reveal.png',fit:BoxFit.cover),if(reward==null) Center(child:Listener(onPointerDown:(e)=>down=e.position,onPointerUp:(e){if(down!=null){down=null;hit();}},onPointerCancel:(_)=>down=null,child:Image.asset(widget.s.eggImage,height:MediaQuery.sizeOf(context).height*.82,fit:BoxFit.contain))) else Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(reward!.isNew?'НОВЫЙ ПИТОМЕЦ':'ДУБЛИКАТ КОЛЛЕКЦИИ',style:const TextStyle(fontSize:20,color:Colors.amberAccent,fontWeight:FontWeight.bold)),Expanded(child:Image.asset(reward!.pet.image())),Text('${reward!.pet.name} · ${rarityNames[reward!.pet.rarity]}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),Text(reward!.isNew?'Питомец добавлен в коллекцию':'+${reward!.gems} кристаллов'),FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Продолжить'))]))]));
+class EggScreen extends StatefulWidget {
+  const EggScreen({super.key, required this.s, required this.play, this.random});
+  final ValleyState s;
+  final void Function(String) play;
+  final Random? random;
+  @override State<EggScreen> createState() => _EggScreenState();
+}
+
+class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
+  late final Random random;
+  late final AnimationController impact;
+  late final AnimationController glow;
+  late String shownEgg;
+  late int shownTier;
+  HatchResult? reward;
+  bool busy = false, blackout = false;
+  int? pointer;
+  static const colors = [Color(0xffd6dce9), Color(0xff57b8ff), Color(0xffb66bff), Color(0xffffc65d), Color(0xffb51f4a)];
+
+  @override void initState() {
+    super.initState();
+    random=widget.random ?? Random();
+    shownEgg=widget.s.eggImage; shownTier=widget.s.tier;
+    impact=AnimationController(vsync:this,duration:const Duration(milliseconds:450));
+    glow=AnimationController(vsync:this,duration:const Duration(seconds:3))..repeat(reverse:true);
+  }
+  @override void dispose() { impact.dispose(); glow.dispose(); super.dispose(); }
+
+  Future<void> hit() async {
+    if (busy || reward != null || widget.s.eggs < 1) return;
+    busy = true;
+    impact.forward(from:0);
+    final previousTier = widget.s.tier;
+    final result = widget.s.hitEgg(random);
+    widget.play(result != null ? 'egg_hatch' : widget.s.tier != previousTier ? 'egg_upgrade' : 'egg_tap_tier$previousTier');
+    if (result == null) {
+      setState(() { shownEgg=widget.s.eggImage; shownTier=widget.s.tier; });
+      await Future<void>.delayed(const Duration(milliseconds:220));
+      if (mounted) busy=false;
+      return;
+    }
+    // Keep the last cracked shell on screen until the blackout; never flash
+    // the reset silver egg before the reward is revealed.
+    await Future<void>.delayed(const Duration(milliseconds:280));
+    if (!mounted) return;
+    setState(() => blackout=true);
+    await Future<void>.delayed(const Duration(milliseconds:400));
+    if (!mounted) return;
+    setState(() => reward=result);
+    await Future<void>.delayed(const Duration(milliseconds:120));
+    if (!mounted) return;
+    setState(() { blackout=false; busy=false; });
+  }
+
+  @override Widget build(BuildContext context) {
+    final color=colors[shownTier];
+    return Scaffold(body:Stack(fit:StackFit.expand,children:[
+      Image.asset(reward == null ? 'assets/backgrounds/bg_egg_opening.webp' : 'assets/backgrounds/bg_egg_reveal.png',fit:BoxFit.cover),
+      if(widget.s.particles) SparkleField(color:reward==null ? color : const Color(0xffffe4a0),count:36),
+      if(reward==null) Center(child:AspectRatio(aspectRatio:1,child:Stack(alignment:Alignment.center,children:[
+        AnimatedBuilder(animation:Listenable.merge([impact,glow]),builder:(context,child) {
+          final pulse=.82+glow.value*.12+impact.value*(1-impact.value)*.35;
+          return Transform.scale(scale:pulse,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[color.withValues(alpha:.36),color.withValues(alpha:.12),Colors.transparent]))));
+        }),
+        if(widget.s.particles) SparkleBurst(animation:impact,color:color),
+        Listener(
+          key:const ValueKey('ritual-egg'),
+          onPointerDown:(event){ if(pointer==null) pointer=event.pointer; },
+          onPointerUp:(event){ if(pointer==event.pointer){pointer=null;hit();} },
+          onPointerCancel:(event){ if(pointer==event.pointer) pointer=null; },
+          child:AnimatedBuilder(animation:impact,builder:(context,child) {
+            final t=impact.value;
+            final shake=sin(t*pi*5)*(1-t)*.06;
+            final scale=1+sin(t*pi)*(1-t)*.09;
+            return Transform.rotate(angle:shake,child:Transform.scale(scale:scale,child:child));
+          },child:AnimatedSwitcher(duration:const Duration(milliseconds:200),child:Image.asset(shownEgg,key:ValueKey(shownEgg),height:MediaQuery.sizeOf(context).height*.82,fit:BoxFit.contain))),
+        ),
+      ]))) else IgnorePointer(ignoring:blackout || busy,child:SafeArea(child:Center(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+        Text(reward!.isNew?'НОВЫЙ ПИТОМЕЦ':'ДУБЛИКАТ КОЛЛЕКЦИИ',style:const TextStyle(fontSize:20,color:Colors.amberAccent,fontWeight:FontWeight.bold)),
+        Expanded(child:Image.asset(reward!.pet.image())),
+        Text('${reward!.pet.name} · ${rarityNames[reward!.pet.rarity]}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+        Text(reward!.isNew?'Питомец добавлен в коллекцию':'+${reward!.gems} кристаллов'),
+        FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Продолжить')),
+      ])))),
+      IgnorePointer(child:AnimatedOpacity(opacity:blackout?1:0,duration:const Duration(milliseconds:350),child:Container(color:Colors.black))),
+    ]));
+  }
 }
 
 class GameScreen extends StatefulWidget {const GameScreen({super.key,required this.state,required this.game,required this.play});final ValleyState state;final GameInfo game;final void Function(String) play;@override State<GameScreen> createState()=>_GameScreenState();}

@@ -48,8 +48,10 @@ class ValleyState extends ChangeNotifier {
   List<dynamic> history = [];
   Pet get pet => pets.firstWhere((p) => p.id == activePet, orElse: () => pets.first);
   Map<String, dynamic> petData(String id) => Map<String, dynamic>.from(progress[id] as Map? ?? {'level':1, 'xp':0, 'stage':0});
-  int get stage => (petData(activePet)['stage'] as int? ?? 0).clamp(0, 2);
-  String get eggImage => 'assets/pets/egg_${eggSkins[tier]}_stage${hits % 3 + 1}.png';
+  int get stage => (petData(activePet)['stage'] as int? ?? 0).clamp(0, 2).toInt();
+  // Divide each rarity's hit threshold into three consecutive crack stages.
+  int get eggStage => ((hits * 3) ~/ eggActions[tier]).clamp(0, 2).toInt() + 1;
+  String get eggImage => 'assets/pets/egg_${eggSkins[tier]}_stage$eggStage.png';
 
   void load() {
     try {
@@ -57,7 +59,7 @@ class ValleyState extends ChangeNotifier {
       if (raw == null) return;
       final m = jsonDecode(raw) as Map<String, dynamic>;
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
-      tier=((m['tier'] as int?)??0).clamp(0,4); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1);
+      tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
       playerLevel=m['playerLevel']??1; playerXp=m['playerXp']??0; gamesPlayed=m['gamesPlayed']??0;
       lastAccuracy=m['lastAccuracy']??0; bestReaction=m['bestReaction']??0; affection=m['affection']??0;
       name=m['name']??name; activePet=m['activePet']??activePet; avatar=m['avatar']??avatar;
