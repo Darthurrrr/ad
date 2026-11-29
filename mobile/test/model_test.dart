@@ -32,6 +32,29 @@ void main() {
     for(var i=0;i<6;i++) { result=state.hitEgg(FixedRandom(98)); }
     expect(result!.pet.id,'shadow_cat'); expect(result.isNew,isFalse); expect(state.gems,2);
   });
+  test('cracks progress monotonically for every rarity and reset only on upgrade', () async {
+    state.eggs=1;
+    for (var tier=0; tier<eggActions.length; tier++) {
+      state.tier=tier;
+      var previous=1;
+      final seen=<int>{};
+      for (var hits=0; hits<eggActions[tier]; hits++) {
+        state.hits=hits;
+        expect(state.eggStage, greaterThanOrEqualTo(previous));
+        previous=state.eggStage;
+        seen.add(previous);
+      }
+      expect(seen,{1,2,3});
+    }
+    state.tier=0; state.hits=5;
+    expect(state.eggImage, contains('silver_stage3'));
+    state.hitEgg(FixedRandom(0));
+    expect(state.eggImage, contains('blue_stage1'));
+    state.hits=4; state.update();
+    await Future<void>.delayed(Duration.zero);
+    final restored=ValleyState(await SharedPreferences.getInstance())..load();
+    expect(restored.eggImage, contains('blue_stage2'));
+  });
   test('records games and preserves state', () async {
     state.recordGame('Тест', 8, 2, [100,200], 1000);
     expect(state.lastAccuracy,80); expect(state.bestReaction,150); expect(state.history.length,1);
