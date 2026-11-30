@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'model.dart';
 import 'effects.dart';
+import 'app_theme.dart';
 
 class GameInfo { const GameInfo(this.id,this.icon,this.title,this.tag,this.description); final String id,icon,title,tag,description; }
 const games=[
@@ -103,37 +104,101 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
   }
 }
 
-class GameScreen extends StatefulWidget {const GameScreen({super.key,required this.state,required this.game,required this.play});final ValleyState state;final GameInfo game;final void Function(String) play;@override State<GameScreen> createState()=>_GameScreenState();}
-class _GameScreenState extends State<GameScreen> {
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key,required this.state,required this.game,required this.play});
+  final ValleyState state; final GameInfo game; final void Function(String) play;
+  @override State<GameScreen> createState()=>_GameScreenState();
+}
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final rng=Random(); final timers=<Timer>[]; final times=<int>[]; final stopwatch=Stopwatch();
-  int round=0,correct=0,errors=0, next=1, target=0, word=0, ink=0; bool started=false,finished=false,locked=false,signal=false,responded=false,answerReady=false,showTarget=false; String feedback='';
-  List<int> order=[]; List<bool> echoTrials=[]; int onset=0; Offset? pointer;
+  int round=0,correct=0,errors=0,next=1,target=0,word=0,ink=0,epoch=0;
+  bool started=false,finished=false,locked=false,signal=false,responded=false,answerReady=false,showTarget=false,early=false,waiting=false;
+  String feedback=''; List<int> order=[]; List<bool> echoTrials=[]; int onset=0; Offset? pointer;
+  int? liftedA, liftedB;
   int get total => switch(widget.game.id){'orbit'=>8,'echo'=>12,'wind'=>12,'schulte'=>25,'stroop'=>10,_=>16};
-  void later(int ms,void Function() fn){timers.add(Timer(Duration(milliseconds:ms),(){if(mounted && !finished)fn();}));}
-  void cancelTimers(){for(final t in timers){t.cancel();}timers.clear();}
-  void begin(){cancelTimers();setState((){started=true;finished=false;round=0;correct=0;errors=0;next=1;times.clear();feedback='';stopwatch..reset()..start();}); if(widget.game.id=='schulte'){order=List.generate(25,(i)=>i+1)..shuffle(rng); onset=stopwatch.elapsedMilliseconds;setState((){});} else if(widget.game.id=='echo'){echoTrials=[...List.filled(4,true),...List.filled(8,false)]..shuffle(rng); nextRound();} else {nextRound();}}
-  void nextRound(){if(round>=total){finish();return;}setState((){round++;locked=false;responded=false;signal=false;answerReady=false;feedback='';});
-    switch(widget.game.id){
-      case 'orbit': target=rng.nextInt(5);order=List.generate(5,(i)=>i);showTarget=true;setState((){}); later(950,(){setState(()=>showTarget=false); shuffleOrbit(0);});
-      case 'wind': target=rng.nextInt(4);onset=stopwatch.elapsedMilliseconds;setState((){});later(980-(round-1)*32,(){if(!locked)answer(false);});
-      case 'stroop': word=rng.nextInt(4);do{ink=rng.nextInt(4);}while(ink==word);onset=stopwatch.elapsedMilliseconds;setState((){});
-      case 'gono': target=rng.nextDouble()<.52?1:0;onset=stopwatch.elapsedMilliseconds;setState((){});later(850,(){if(!responded){if(target==0){correct++;}else{errors++;}}nextRound();});
-      case 'echo': target=echoTrials[round-1]?1:0;later(500+rng.nextInt(450),(){signal=true;onset=stopwatch.elapsedMilliseconds;widget.play(target==1?'echo_target':'echo_decoy');setState((){});later(650,(){signal=false;if(!responded){if(target==1){errors++;}else{correct++;}}setState((){});later(360,nextRound);});});
+  int get windLimit => 1800-(round-1)*50;
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
+  @override void didChangeAppLifecycleState(AppLifecycleState state) {
+    if(state!=AppLifecycleState.resumed && started && !finished){
+      cancelTimers(); stopwatch.stop();
+      setState((){started=false;feedback='Тренировка прервана. Начни заново, когда будешь готов.';});
     }
   }
-  void shuffleOrbit(int step){ if(step==4){onset=stopwatch.elapsedMilliseconds;setState(()=>answerReady=true);return;} final a=rng.nextInt(5); var b=rng.nextInt(5); while(b==a){b=rng.nextInt(5);} final tmp=order[a];order[a]=order[b];order[b]=tmp;setState((){});later(500,()=>shuffleOrbit(step+1)); }
+  void later(int ms,void Function() fn){final current=epoch;timers.add(Timer(Duration(milliseconds:ms),(){if(mounted && started && !finished && current==epoch)fn();}));}
+  void cancelTimers(){epoch++;for(final t in timers){t.cancel();}timers.clear();}
+  void begin(){
+    if(widget.game.id=='echo' && !widget.state.sound) return;
+    cancelTimers();setState((){started=true;finished=false;round=0;correct=0;errors=0;next=1;times.clear();feedback='';stopwatch..reset()..start();});
+    if(widget.game.id=='schulte'){order=List.generate(25,(i)=>i+1)..shuffle(rng);onset=stopwatch.elapsedMilliseconds;setState((){});}
+    else if(widget.game.id=='echo'){echoTrials=[...List.filled(4,true),...List.filled(8,false)]..shuffle(rng);nextRound();}
+    else {nextRound();}
+  }
+  void nextRound(){
+    // Cancel old response deadlines before starting the next round.
+    cancelTimers();
+    if(round>=total){finish();return;}
+    setState((){round++;locked=false;responded=false;signal=false;answerReady=false;early=false;feedback='';liftedA=null;liftedB=null;});
+    switch(widget.game.id){
+      case 'orbit': target=rng.nextInt(5);order=List.generate(5,(i)=>i);showTarget=true;setState((){});later(1300,(){setState(()=>showTarget=false);shuffleOrbit(0);});
+      case 'wind': target=rng.nextInt(4);onset=stopwatch.elapsedMilliseconds;setState((){});later(windLimit,(){if(!locked)answer(false,missed:true);});
+      case 'stroop': word=rng.nextInt(4);do{ink=rng.nextInt(4);}while(ink==word);onset=stopwatch.elapsedMilliseconds;setState((){});
+      case 'gono': target=rng.nextDouble()<.55?1:0;onset=stopwatch.elapsedMilliseconds;setState((){});later(1400,(){if(!responded){if(target==0){correct++;}else{errors++;}}nextRound();});
+      case 'echo': target=echoTrials[round-1]?1:0;waiting=true;later(700+rng.nextInt(500),(){waiting=false;signal=true;onset=stopwatch.elapsedMilliseconds;widget.play(target==1?'echo_target':'echo_decoy');setState((){});later(1100,(){signal=false;if(!responded){if(target==1){errors++;}else{correct++;}}setState((){});later(450,nextRound);});});
+    }
+  }
+  void shuffleOrbit(int step){
+    if(step==3){onset=stopwatch.elapsedMilliseconds;setState(()=>answerReady=true);return;}
+    final a=rng.nextInt(5);var b=rng.nextInt(5);while(b==a){b=rng.nextInt(5);}
+    liftedA=order[a];liftedB=order[b];setState((){});
+    later(300,(){final tmp=order[a];order[a]=order[b];order[b]=tmp;setState((){});later(500,(){setState((){liftedA=null;liftedB=null;});later(350,()=>shuffleOrbit(step+1));});});
+  }
   void reaction(){final ms=stopwatch.elapsedMilliseconds-onset;if(ms>0&&ms<10000)times.add(ms);}
-  void answer(bool ok){if(locked)return; locked=true; if(ok){correct++;reaction();widget.play('correct');}else{errors++;widget.play('error');}setState(()=>feedback=ok?'Верно!':'Попробуй ещё раз');later(400,nextRound);}
+  void answer(bool ok,{bool missed=false}){
+    if(locked)return;locked=true;
+    if(ok){correct++;reaction();widget.play('correct');}else{errors++;widget.play('error');}
+    setState(()=>feedback=ok?'Отлично!':missed?'Время вышло. Попробуй ещё раз.':'Не совсем, попробуй в следующем раунде.');later(550,nextRound);
+  }
   void finish(){cancelTimers();stopwatch.stop();widget.state.recordGame(widget.game.title,correct,errors,times,stopwatch.elapsedMilliseconds);setState(()=>finished=true);widget.play('reward');}
-  void tapSignal(){if(widget.game.id=='echo'&&!signal){errors++;setState(()=>feedback='Слишком рано');return;}if(responded)return;responded=true;final ok=target==1;if(ok){correct++;reaction();}else{errors++;}widget.play(ok?'correct':'error');setState(()=>feedback=ok?'Верный сигнал':'Ложный сигнал');}
-  @override void dispose(){cancelTimers();stopwatch.stop();super.dispose();}
-  @override Widget build(BuildContext context){final accuracy=(100*correct/max(1,correct+errors)).round(); return Scaffold(body:SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:24,vertical:8),child:Column(children:[Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),Expanded(child:Text(widget.game.title,textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))),Text(finished?'Результат':started?'${widget.game.id=='schulte'?next:round} / $total':'Готов?')]),Text(widget.game.description,textAlign:TextAlign.center),Expanded(child:Center(child:!started?Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(widget.game.icon,style:const TextStyle(fontSize:54)),const Text('Готов к испытанию?'),FilledButton(onPressed:begin,child:const Text('Начать'))]):finished?Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('$accuracy%',style:const TextStyle(fontSize:40,color:Colors.amberAccent)),Text('Верно: $correct · Ошибки: $errors · Средний ответ: ${times.isEmpty?'—':'${(times.reduce((a,b)=>a+b)/times.length).round()} мс'}'),const Text('XP игроку и питомцу начислен.'),FilledButton(onPressed:begin,child:const Text('Повторить'))]):gameBody())),SizedBox(height:24,child:Text(feedback,style:const TextStyle(color:Colors.amberAccent))) ]))));}
-  Widget gameBody(){switch(widget.game.id){
-    case 'orbit': return Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(answerReady?'Выбери отмеченный кристалл':'Следи за отмеченным кристаллом'),const SizedBox(height:12),SizedBox(width:350,height:75,child:Stack(children:List.generate(5,(id)=>AnimatedPositioned(duration:const Duration(milliseconds:450),curve:Curves.easeInOut,left:order.indexOf(id)*70.0,top:0,child:GestureDetector(onTap:answerReady?()=>answer(id==target):null,child:Container(width:60,height:60,alignment:Alignment.center,decoration:BoxDecoration(color:showTarget&&id==target?Colors.amber:const Color(0xff6c568f),borderRadius:BorderRadius.circular(30)),child:const Text('◇',style:TextStyle(fontSize:28))))))))]);
-    case 'echo': return Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(signal?'◉':'○',style:TextStyle(fontSize:55,color:signal?Colors.amber:Colors.white54)),Text(widget.state.sound?'Два тона вверх — цель. Один тон — отвлекающий сигнал.':'Включи звуковые эффекты в настройках для этой игры.'),FilledButton(onPressed:tapSignal,child:const Text('ПЕРЕХВАТИТЬ СИГНАЛ'))]);
-    case 'wind': const arrows=['↑','→','↓','←'];return Listener(onPointerDown:(e)=>pointer=e.position,onPointerUp:(e){if(pointer==null)return;final delta=e.position-pointer!;pointer=null;if(delta.distance<50){answer(false);return;}final dir=delta.dx.abs()>delta.dy.abs()?(delta.dx>0?1:3):(delta.dy>0?2:0);answer(dir==target);},onPointerCancel:(_)=>pointer=null,child:Container(width:300,height:180,alignment:Alignment.center,decoration:BoxDecoration(color:Colors.deepPurple.withValues(alpha:.5),borderRadius:BorderRadius.circular(20)),child:Text(arrows[target],style:const TextStyle(fontSize:90,color:Colors.amberAccent))));
-    case 'schulte': return AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:5,physics:const NeverScrollableScrollPhysics(),children:order.map((n)=>Padding(padding:const EdgeInsets.all(2),child:FilledButton.tonal(style:FilledButton.styleFrom(padding:EdgeInsets.zero),onPressed:n<next?null:(){if(n==next){correct++;reaction();onset=stopwatch.elapsedMilliseconds;next++;if(next>25){finish();return;}}else{errors++;}setState((){});},child:Text('$n')))).toList()));
-    case 'stroop': const names=['КРАСНЫЙ','СИНИЙ','ЗЕЛЁНЫЙ','ЖЁЛТЫЙ']; const colors=[Color(0xfff05a72),Color(0xff57a8f4),Color(0xff4bd49a),Color(0xffffce61)]; return Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(names[word],style:TextStyle(fontSize:40,fontWeight:FontWeight.bold,color:colors[ink])),Wrap(spacing:12,children:List.generate(4,(i)=>Semantics(label:names[i],button:true,child:IconButton.filled(onPressed:()=>answer(i==ink),style:IconButton.styleFrom(backgroundColor:colors[i]),icon:const Icon(Icons.circle,color:Colors.transparent)) )))]);
-    default: return Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(target==1?'Лунный сигнал — перехвати!':'Метеор — не нажимай!'),IconButton(onPressed:tapSignal,icon:Text(target==1?'☾':'◆',style:TextStyle(fontSize:80,color:target==1?Colors.tealAccent:Colors.pinkAccent)),iconSize:100)]);
-  }}
+  void tapSignal(){
+    if(widget.game.id=='echo'&&!signal){if(waiting&&!early&&!responded){early=true;errors++;setState(()=>feedback='Слишком рано — дождись сигнала.');}return;}
+    if(responded)return;responded=true;final ok=target==1;
+    if(ok){correct++;reaction();}else{errors++;}widget.play(ok?'correct':'error');setState(()=>feedback=ok?'Верный сигнал':'Ложный сигнал');
+  }
+  @override void dispose(){cancelTimers();stopwatch.stop();WidgetsBinding.instance.removeObserver(this);super.dispose();}
+  @override Widget build(BuildContext context){
+    final accuracy=(100*correct/max(1,correct+errors)).round();
+    final progress=widget.game.id=='schulte'?next-1:round;
+    return Scaffold(body:Stack(fit:StackFit.expand,children:[
+      Image.asset('assets/backgrounds/sakura_valley.jpg',fit:BoxFit.cover),Container(color:const Color(0xd9181030)),
+      SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
+        Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),Expanded(child:Text(widget.game.title,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:ValleyColors.gold))),const SizedBox(width:8),Text(finished?'Итог':started?'$progress / $total':'',style:const TextStyle(fontWeight:FontWeight.bold))]),
+        if(started&&!finished) LinearProgressIndicator(value:progress/total,minHeight:3,color:ValleyColors.gold,backgroundColor:const Color(0xff4c3b62)),
+        Expanded(child:LayoutBuilder(builder:(context,box){
+          if(!started || finished) return SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Text(finished?'✦':widget.game.icon,style:const TextStyle(fontSize:40,color:ValleyColors.gold)),
+            Text(finished?'$accuracy%':widget.game.tag,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
+            const SizedBox(height:5),
+            Text(finished?'Верно: $correct · Ошибки: $errors · Средний ответ: ${times.isEmpty?'—':'${(times.reduce((a,b)=>a+b)/times.length).round()} мс'}':widget.game.description,textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
+            if(finished) const Text('Опыт игрока и питомца начислен.',textAlign:TextAlign.center),
+            if(!started && widget.game.id=='echo' && !widget.state.sound) TextButton(onPressed:(){widget.state.sound=true;widget.state.update();setState((){});},child:const Text('Включить звук для этой игры')),
+            const SizedBox(height:6),FilledButton(onPressed:widget.game.id=='echo'&&!widget.state.sound?null:begin,child:Text(finished?'Повторить':'Начать')),
+          ])));
+          return gameBody(box);
+        })),
+        SizedBox(height:22,child:Text(feedback,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:ValleyColors.gold))),
+      ]))))
+    ]));
+  }
+  Widget gameBody(BoxConstraints box){
+    switch(widget.game.id){
+      case 'orbit':
+        final width=min(520.0,box.maxWidth);final cell=width/5;final diameter=min(58.0,cell-8);
+        return Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(answerReady?'Выбери кристалл, за которым следил':'Следи за отмеченным кристаллом',textAlign:TextAlign.center),const SizedBox(height:4),SizedBox(width:width,height:130,child:Stack(children:List.generate(5,(id)=>AnimatedPositioned(duration:const Duration(milliseconds:300),curve:Curves.easeInOut,left:order.indexOf(id)*cell+(cell-diameter)/2,top:liftedA==id?0:liftedB==id?70:35,child:InkWell(onTap:answerReady?()=>answer(id==target):null,borderRadius:BorderRadius.circular(40),child:Container(width:diameter,height:diameter,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[showTarget&&id==target?ValleyColors.gold:const Color(0xffa88bd2),const Color(0xff51406f)]),border:Border.all(color:showTarget&&id==target?Colors.white:ValleyColors.border,width:2)),child:const Text('◇',style:TextStyle(fontSize:27,color:Colors.white))))))))]);
+      case 'echo': return Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text(signal?'◉':'○',style:TextStyle(fontSize:45,color:signal?ValleyColors.gold:ValleyColors.muted)),const Text('Два восходящих тона — нажми. Один тон — пропусти.',textAlign:TextAlign.center),const SizedBox(height:10),FilledButton(onPressed:tapSignal,child:const Text('ПЕРЕХВАТИТЬ'))]);
+      case 'wind': const arrows=['↑','→','↓','←'];return Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Text('Свайпни в направлении стрелки'),const SizedBox(height:4),Expanded(child:Center(child:Listener(key:const ValueKey('wind-pad'),onPointerDown:(e)=>pointer=e.position,onPointerUp:(e){if(pointer==null)return;final delta=e.position-pointer!;pointer=null;if(delta.distance<35){answer(false);return;}final dir=delta.dx.abs()>delta.dy.abs()?(delta.dx>0?1:3):(delta.dy>0?2:0);answer(dir==target);},onPointerCancel:(_)=>pointer=null,child:Container(width:min(320.0,box.maxWidth),alignment:Alignment.center,decoration:BoxDecoration(color:const Color(0xff493367),borderRadius:BorderRadius.circular(20),border:Border.all(color:ValleyColors.border)),child:Text(arrows[target],style:const TextStyle(fontSize:78,color:ValleyColors.gold)))))),const SizedBox(height:6),TweenAnimationBuilder<double>(key:ValueKey(round),tween:Tween(begin:1,end:0),duration:Duration(milliseconds:windLimit),builder:(_,value,__)=>LinearProgressIndicator(value:value,color:ValleyColors.gold))]);
+      case 'schulte': return Row(mainAxisAlignment:MainAxisAlignment.center,children:[Flexible(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('Найди: $next',style:const TextStyle(fontSize:18,color:ValleyColors.gold,fontWeight:FontWeight.bold)),Text('Ошибки: $errors')])),Flexible(flex:3,child:AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:5,physics:const NeverScrollableScrollPhysics(),children:order.map((n)=>Padding(padding:const EdgeInsets.all(2),child:FilledButton.tonal(style:FilledButton.styleFrom(padding:EdgeInsets.zero,minimumSize:Size.zero,tapTargetSize:MaterialTapTargetSize.shrinkWrap),onPressed:n<next?null:(){if(n==next){correct++;reaction();onset=stopwatch.elapsedMilliseconds;next++;if(next>25){finish();return;}}else{errors++;}setState((){});},child:Text('$n',style:const TextStyle(fontSize:16))))).toList())))]);
+      case 'stroop': const names=['КРАСНЫЙ','СИНИЙ','ЗЕЛЁНЫЙ','ЖЁЛТЫЙ'];const labels=['Красный','Синий','Зелёный','Жёлтый'];const colors=[Color(0xfff05a72),Color(0xff57a8f4),Color(0xff4bd49a),Color(0xffffce61)];return Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Text('Выбери цвет букв, а не слово'),Text(names[word],style:TextStyle(fontSize:34,fontWeight:FontWeight.bold,color:colors[ink])),Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:List.generate(4,(i)=>OutlinedButton.icon(onPressed:()=>answer(i==ink),icon:Icon(Icons.circle,color:colors[i],size:20),label:Text(labels[i]))))]);
+      default: return Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Text('Нажми на луну ☾ · Пропусти метеор ◆',textAlign:TextAlign.center),Expanded(child:Center(child:IconButton(onPressed:tapSignal,icon:Text(target==1?'☾':'◆',style:TextStyle(fontSize:75,color:target==1?Colors.tealAccent:Colors.pinkAccent)),iconSize:100)))]);
+    }
+  }
 }
