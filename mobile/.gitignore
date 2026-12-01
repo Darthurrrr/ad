@@ -1,0 +1,13 @@
+.dart_tool/
+.flutter-plugins*
+.packages
+.pub-cache/
+build/
+android/.gradle/
+android/local.properties
+android/gradlew
+android/gradlew.bat
+android/gradle/wrapper/gradle-wrapper.jar
+
+__pycache__/
+*.pyc
