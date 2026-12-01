@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'model.dart';
@@ -12,6 +13,8 @@ import 'profile_dialog.dart';
 import 'journey_screen.dart';
 import 'registration_screen.dart';
 import 'feature_scenes.dart';
+import 'loading_screen.dart';
+import 'music_controller.dart';
 
 final RouteObserver<ModalRoute<dynamic>> homeRouteObserver = RouteObserver<ModalRoute<dynamic>>();
 
@@ -28,27 +31,29 @@ class ValleyApp extends StatefulWidget {
   @override State<ValleyApp> createState()=>_ValleyAppState();
 }
 class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
-  final AudioPlayer music=AudioPlayer();
+  late final MusicController music;
   final AudioPlayer effect=AudioPlayer();
   ValleyState get s=>widget.state;
-  @override void initState(){super.initState(); WidgetsBinding.instance.addObserver(this); s.addListener(syncMusic); syncMusic();}
-  bool musicPlaying=false, foreground=true, disposed=false;
-  Future<void> musicQueue = Future.value();
-  void syncMusic() {
-    // Serialize transitions so a quick mute/background event cannot race
-    // an asynchronous player startup and leave music playing in the background.
-    musicQueue = musicQueue.then((_) async {
-      if (disposed) return;
-      if (s.music && foreground && !musicPlaying) {
-        await music.setReleaseMode(ReleaseMode.loop);
-        if (disposed || !s.music || !foreground) return;
-        await music.play(AssetSource('audio/valley_music.wav'), volume: .35);
-        musicPlaying = true;
-      } else if ((!s.music || !foreground) && musicPlaying) {
-        await music.pause();
-        musicPlaying = false;
-      }
-    }).catchError((Object _) { musicPlaying = false; });
+  bool loading=true, foreground=true, disposed=false;
+  static const _streakChannel=MethodChannel('lunar_valley/streak_icon');
+  int? lastIconDeadline;
+  void syncStreakIcon() {
+    if(defaultTargetPlatform!=TargetPlatform.android) return;
+    final deadline=s.streakDeadline?.millisecondsSinceEpoch ?? 0;
+    if(deadline==lastIconDeadline) return;
+    lastIconDeadline=deadline;
+    _streakChannel.invokeMethod<void>('setDeadline',{'deadline':deadline}).catchError((Object _) {lastIconDeadline=null;});
+  }
+  @override void initState(){
+    super.initState();
+    music=MusicController(PlayerMusicOutput(),chooseBackgroundTrack(Random()));
+    WidgetsBinding.instance.addObserver(this); s.addListener(syncMusic); s.addListener(syncStreakIcon); s.recordDailyLogin(DateTime.now()); syncStreakIcon(); syncMusic();
+  }
+  void syncMusic() { music.synchronize(loading:loading,enabled:s.music,foreground:foreground); }
+  void finishLoading() {
+    if(!mounted || !loading) return;
+    setState(()=>loading=false);
+    syncMusic();
   }
   void play(String name) {
     if (!s.sound || !foreground || disposed) return;
@@ -60,11 +65,11 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (!foreground) effect.stop();
+    if (!foreground) { effect.stop(); } else { s.recordDailyLogin(DateTime.now()); lastIconDeadline=null; syncStreakIcon(); }
     syncMusic();
   }
-  @override void dispose(){disposed=true; WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); music.dispose(); effect.dispose(); super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), navigatorObservers: [homeRouteObserver], home: AnimatedBuilder(animation:s,builder:(context,_)=>s.profileRegistered ? Home(s:s, play:play) : RegistrationScreen(state:s)));
+  @override void dispose(){disposed=true; WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); music.dispose(); effect.dispose(); super.dispose();}
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), navigatorObservers: [homeRouteObserver], home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles) : (s.profileRegistered ? Home(s:s, play:play) : RegistrationScreen(state:s))));
 }
 
 class Home extends StatefulWidget {
@@ -166,15 +171,35 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Si
         ]);
         case 'Коллекция': return Wrap(spacing:8,runSpacing:8,children:pets.map((p){final owned=s.owned.contains(p.id); final data=s.petData(p.id); return SizedBox(width:150,child:Card(child:InkWell(onTap:(){if(!owned){message(context,'Этот дух пока скрыт в яйце');return;} s.activePet=p.id;s.update();Navigator.pop(context);},child:Column(children:[Image.asset(p.image(owned?(data['stage'] as int? ?? 0):0),height:100),Text(p.name),Text(rarityNames[p.rarity]!),Text(owned?'Ур. ${data['level']} · форма ${(data['stage'] as int)+1}/${p.formCount}':'Пока не найден',style:const TextStyle(fontSize:11)),if(p.id==s.activePet) const Text('Выбран',style:TextStyle(color:Colors.amberAccent))]))));}).toList());
 
-        case 'Магазин': return Column(children:[row('🥚','Серебряное яйцо','Может улучшиться до мифического',button('60 ♦',(){if(!s.buyEgg()) message(context,'Нужно 60 кристаллов');})),row('✨','Пыль сияния','Косметический предмет',button('30 ♦',(){if(s.gems<30){message(context,'Не хватает кристаллов');return;}s.gems-=30;s.inventory['trail']=(s.inventory['trail']??0)+1;s.update();})),row('🏮','Лунный фонарь','Декоративный предмет',button('180 ◉',(){if(s.coins<180){message(context,'Не хватает монет');return;}s.coins-=180;s.inventory['lantern']=(s.inventory['lantern']??0)+1;s.update();}))]);
-        case 'Инвентарь': return Column(children:[Text('Яиц: ${s.eggs}'),...['trail','lantern','evolutionStone'].where((k)=>(s.inventory[k]??0)>0).map((k)=>row('✨',{'trail':'Пыль сияния','lantern':'Лунный фонарь','evolutionStone':'Камень эволюции'}[k]!, 'Количество: ${s.inventory[k]}',k=='evolutionStone'?const SizedBox.shrink():button('Применить',(){s.inventory[k]--;s.inventory['active_$k']=true;s.update();message(context,'Предмет применён');}))),if(s.inventory.isEmpty) const Text('Купленные предметы будут храниться здесь.')]);
+        case 'Магазин': return Column(children:[
+          row('🥚','Серебряное яйцо','Может улучшиться до мифического',button('60 ♦',(){if(!s.buyEgg()) message(context,'Нужно 60 кристаллов');})),
+          row('❄','Заморозка серии','Автоматически защищает один пропущенный день',button('40 ♦',(){if(!s.buyItem('streakFreeze',40))message(context,'Нужно 40 кристаллов');})),
+          for(final item in [('xp15','Ускоритель ×1,5',40),('xp2','Ускоритель ×2',70),('xp3','Ускоритель ×3',120)]) row('⚡',item.$2,'Опыт игрока и питомца · 1 час',button('${item.$3} ♦',(){if(!s.buyItem(item.$1,item.$3))message(context,'Не хватает кристаллов');})),
+          row('✨','Пыль сияния','Украшение долины',button('30 ♦',(){if(!s.buyItem('trail',30))message(context,'Не хватает кристаллов');})),
+          row('🏮','Лунный фонарь','Украшение долины',button('180 ◉',(){if(!s.buyItem('lantern',180,coinsCurrency:true))message(context,'Не хватает монет');})),
+        ]);
+        case 'Инвентарь': return Column(children:[
+          Text('Яиц: ${s.eggs}'),
+          if(s.currentBoost(DateTime.now())>1) Text('Активен опыт ×${s.currentBoost(DateTime.now())} до ${s.boostExpires.replaceFirst('T',' ').substring(0,16)}'),
+          ...['streakFreeze','xp15','xp2','xp3','trail','lantern','evolutionStone'].where((k)=>(s.inventory[k] as int? ?? 0)>0).map((k)=>row('✨',{'streakFreeze':'Заморозка серии','xp15':'Ускоритель ×1,5','xp2':'Ускоритель ×2','xp3':'Ускоритель ×3','trail':'Пыль сияния','lantern':'Лунный фонарь','evolutionStone':'Камень эволюции'}[k]!, 'Количество: ${s.inventory[k]}',
+            k=='streakFreeze'||k=='evolutionStone'?const SizedBox.shrink():button(k.startsWith('xp')?'Активировать':'Разместить',(){
+              final ok=k.startsWith('xp')?s.useBoost(k,DateTime.now()):s.placeDecoration(k);
+              message(context,ok?'Предмет применён':k.startsWith('xp')?'Дождись окончания активного ускорителя':'Можно разместить не более 12 предметов каждого вида');
+            }))),
+          if(s.inventory.isEmpty) const Text('Купленные предметы будут храниться здесь.'),
+        ]);
+
         case 'Эволюция': if(s.pet.formCount==1) return Column(children:[Image.asset(s.pet.image(),height:130),Text(s.pet.name),const Text('Для этого духа пока доступна только первая форма.')]); final data=s.petData(s.activePet); final stage=data['stage'] as int; final level=data['level'] as int; final next=stage==0?33:66; return Column(children:[Image.asset(s.pet.image(stage),height:130),Text('${s.pet.name} · уровень $level · форма ${stage+1}/3'),Text(stage==2?'Достигнута последняя форма':'Следующая форма: уровень $next и камень эволюции'),if(stage<2) button('Эволюция',(){if(level<next || (s.inventory['evolutionStone']??0)<1){message(context,'Нужны уровень $next и камень эволюции');return;} data['stage']=stage+1;s.progress[s.activePet]=data;s.inventory['evolutionStone']--;s.update();})]);
         case 'Задания': final tasks=[('games','Заверши 3 тренировки',s.gamesPlayed,3,'20 ♦'),('accuracy','Точность от 80%',s.lastAccuracy,80,'100 ◉'),('pet','Погладь духа 5 раз',s.affection,5,'10 ♦')]; return Column(children:tasks.map((t)=>row('✦',t.$2,'${min(t.$3,t.$4)} / ${t.$4} · ${t.$5}',s.claimedQuests.contains(t.$1)?const Text('Получено'):FilledButton(onPressed:t.$3<t.$4?null:(){s.claimedQuests.add(t.$1);if(t.$1=='games')s.gems+=20; if(t.$1=='accuracy')s.coins+=100; if(t.$1=='pet')s.gems+=10;s.update();},child:const Text('Забрать')))).toList());
         case 'Достижения': final list=[('Первый шаг',s.gamesPlayed>=1),('Следопыт',s.gamesPlayed>=10),('Точный ответ',s.lastAccuracy>=90),('Собиратель',s.owned.length>=5),('Мифический след',s.owned.any((id)=>id=='kitsune'||id=='fenrir'))]; return Column(children:list.map((x)=>row(x.$2?'🏆':'🔒',x.$1,x.$2?'Получено':'Ещё впереди',const SizedBox.shrink())).toList());
         case 'Аналитика': final avg=s.history.isEmpty?0:(s.history.map((h)=>h['accuracy'] as int).reduce((a,b)=>a+b)/s.history.length).round(); return Column(children:[Text('Игр: ${s.gamesPlayed}    Средняя точность: ${s.history.isEmpty?'—':'$avg%'}    Лучшая реакция: ${s.bestReaction==0?'—':'${s.bestReaction} мс'}'),if(s.history.isEmpty) const Text('История появится после первой тренировки.'),...s.history.take(8).map((h)=>row('✦',h['title'],'Ошибок: ${h['errors']} · ${h['avg']} мс',Text('${h['accuracy']}%')))]);
         case 'Настройки': return Column(children:[SwitchListTile(title:const Text('Музыка долины'),value:s.music,onChanged:(v){s.music=v;s.update();}),SwitchListTile(title:const Text('Звуковые эффекты'),value:s.sound,onChanged:(v){s.sound=v;s.update();}),SwitchListTile(title:const Text('Частицы и лепестки'),value:s.particles,onChanged:(v){s.particles=v;s.update();}),const Text('Прогресс хранится на этом устройстве.'),TextButton(onPressed:() async {final yes=await showDialog<bool>(context:context,builder:(c)=>ValleyDialog(title:'Удалить прогресс?',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Это действие нельзя отменить.',style:TextStyle(color:ValleyColors.muted)),const SizedBox(height:16),Wrap(alignment:WrapAlignment.end,spacing:12,runSpacing:8,children:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))])])));if(yes==true){s.reset(); if(context.mounted){Navigator.pop(context); message(context,'Прогресс сброшен');}}},child:const Text('Сбросить локальный прогресс'))]);
         case 'Почта': return row('🎁','Подарок долины','10 кристаллов',s.mailClaimed?const Text('Получено'):button('Забрать',(){s.mailClaimed=true;s.gems+=10;s.update();}));
-        case 'Календарь': return row('🌱','Приветственный бонус','50 монет',s.dailyClaimed?const Text('Получено'):button('Забрать',(){s.dailyClaimed=true;s.coins+=50;s.update();}));
+        case 'Календарь': return Column(children:[
+          row('🔥','Серия входов','${s.loginStreak} дн. · заморозок: ${s.inventory['streakFreeze']??0}',const SizedBox.shrink()),
+          if(s.streakDeadline!=null) Text('Сохранить серию до ${s.streakDeadline!.day.toString().padLeft(2,'0')}.${s.streakDeadline!.month.toString().padLeft(2,'0')}.${s.streakDeadline!.year} в 00:00',style:const TextStyle(color:ValleyColors.muted)),
+          row('🌱','Приветственный бонус','50 монет',s.dailyClaimed?const Text('Получено'):button('Забрать',(){s.dailyClaimed=true;s.coins+=50;s.update();})),
+        ]);
 
         default: return const SizedBox.shrink();
       }
@@ -183,7 +208,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Si
   }
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:s,builder:(context,_) {
     final hour=DateTime.now().hour; final day=hour>=5&&hour<17;
-    return Scaffold(body:Listener(onPointerDown: (_) { if (!_hidden) _scheduleIdle(); }, child:Stack(fit:StackFit.expand,children:[Image.asset('assets/backgrounds/${day?'sunlit_valley.png':'sakura_valley.jpg'}',fit:BoxFit.cover),Container(decoration:BoxDecoration(gradient:RadialGradient(radius:1.1,colors:[Colors.transparent,Colors.black.withValues(alpha:.52)]))),if(s.particles) SparkleField(count:18, night:!day),if(s.particles) const WindStreaks(),if(s.inventory['active_lantern']==true) const Positioned(right:20,bottom:70,child:Text('🏮',style:TextStyle(fontSize:36))),if(s.inventory['active_trail']==true) const Positioned(left:120,bottom:80,child:Text('✨',style:TextStyle(fontSize:30))),Positioned.fill(child: GestureDetector(key: const ValueKey('background'), behavior: HitTestBehavior.opaque, onTap: _showInterface)),SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
+    return Scaffold(body:Listener(onPointerDown: (_) { if (!_hidden) _scheduleIdle(); }, child:Stack(fit:StackFit.expand,children:[Image.asset('assets/backgrounds/${day?'sunlit_valley.png':'sakura_valley.jpg'}',fit:BoxFit.cover),Container(decoration:BoxDecoration(gradient:RadialGradient(radius:1.1,colors:[Colors.transparent,Colors.black.withValues(alpha:.52)]))),if(s.particles) SparkleField(count:18, night:!day),if(s.particles) const WindStreaks(),for(final id in ['lantern','trail']) for(var i=0;i<(s.inventory['placed_$id'] as int? ?? 0).clamp(0,12);i++) Positioned(left:20.0+(i%6)*42+(id=='trail'?12:0),bottom:55.0+(i~/6)*42+(id=='trail'?95:0),child:IgnorePointer(child:Text(id=='lantern'?'🏮':'✨',style:const TextStyle(fontSize:28)))),Positioned.fill(child: GestureDetector(key: const ValueKey('background'), behavior: HitTestBehavior.opaque, onTap: _showInterface)),SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
       Positioned(top:4,left:8,right:8,child:_hud(Row(children:[IconButton(onPressed:()=>_profile(context),icon:CircleAvatar(backgroundImage:AssetImage(s.avatar))),Expanded(child:GestureDetector(onTap:()=>_profile(context),child:Text('${s.name} ✎  ·  УР. ${s.playerLevel}\n${s.playerXp} / ${100+s.playerLevel*25} XP',style:const TextStyle(fontWeight:FontWeight.bold,shadows:[Shadow(blurRadius:5)])))),ResourceCapsule(icon:'coin_icon.png',value:s.coins,onTap:()=>open(context,'Магазин')),const SizedBox(width:4),ResourceCapsule(icon:'gem_icon.png',value:s.gems,onTap:()=>open(context,'Магазин')),for(final e in [('Почта',Icons.mail),('Календарь',Icons.calendar_month),('Настройки',Icons.settings)]) IconButton(tooltip:e.$1,onPressed:()=>open(context,e.$1),icon:Icon(e.$2))]))),
       Positioned(left:8,top:60,bottom:65,child:_hud(SingleChildScrollView(child:Column(children:[FilledButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>JourneyScreen(state:s,play:play))),child:const Text('Путь')),for(final e in [('События','10_festival.png'),('Задания','11_quests.png'),('Достижения','13_achievements.png'),('Аналитика','14_analytics.png')]) IconAsset(e.$2,()=>open(context,e.$1),width: min(85.0,box.maxWidth*.12))])))),
       Positioned(right:8,top:60,width:min(170.0,box.maxWidth*.23),child:_hud(Column(children:[IconAsset('16_event_banner.png',()=>open(context,'Призыв'),width:170),Card(child:Padding(padding:const EdgeInsets.all(8),child:Text('ТВОЙ ПРОГРЕСС\n${s.gamesPlayed} игр · ${s.gamesPlayed==0?'—':'${s.lastAccuracy}%'} точность',textAlign:TextAlign.center)))]))),

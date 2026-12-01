@@ -5,7 +5,7 @@ import 'effects.dart';
 import 'games.dart';
 import 'model.dart';
 
-/// A finite route of actual playable games, four nodes per area.
+/// A route of actual playable games, four nodes per area; later areas replay them.
 class JourneyScreen extends StatefulWidget {
   const JourneyScreen({super.key,required this.state,required this.play});
   final ValleyState state;
@@ -18,7 +18,7 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
   int page=0;
   int? breaking;
   double dragDistance=0;
-  int get lastOpenPage=>math.min(widget.state.journeyCompleted~/4,1);
+  int get lastOpenPage=>widget.state.journeyCompleted~/4;
   @override void initState(){super.initState();page=lastOpenPage;pages=PageController(initialPage:page);breakFx=AnimationController(vsync:this,duration:const Duration(milliseconds:850));}
   @override void dispose(){pages.dispose();breakFx.dispose();super.dispose();}
   Future<void> changePage(int value) async {
@@ -26,8 +26,8 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
     await pages.animateToPage(value,duration:const Duration(milliseconds:650),curve:Curves.easeInOutCubic);
   }
   Future<void> openLevel(int index) async {
-    if(index!=widget.state.journeyCompleted || index>=journeyGames.length) return;
-    final game=games.firstWhere((g)=>g.id==journeyGames[index]);
+    if(index!=widget.state.journeyCompleted) return;
+    final game=games.firstWhere((g)=>g.id==journeyGames[index%journeyGames.length]);
     final before=widget.state.journeyCompleted;
     await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>GameScreen(state:widget.state,game:game,play:widget.play,journeyIndex:index)));
     if(!mounted || widget.state.journeyCompleted<=before) return;
@@ -35,29 +35,29 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
     await breakFx.forward(from:0);
     if(!mounted) return;
     setState(()=>breaking=null);
-    if(widget.state.journeyCompleted%4==0 && widget.state.journeyCompleted<journeyGames.length) await changePage(widget.state.journeyCompleted~/4);
+    if(widget.state.journeyCompleted%4==0) await changePage(widget.state.journeyCompleted~/4);
   }
   void claimChest(){
     if(!widget.state.claimJourneyChest()) return;
     widget.play('reward');
-    showDialog<void>(context:context,builder:(_)=>const ValleyDialog(title:'Сундук путешественника',child:Column(mainAxisSize:MainAxisSize.min,children:[Text('🥚',style:TextStyle(fontSize:48)),Text('Серебряное яйцо добавлено в запас!',textAlign:TextAlign.center)])));
+    final name={'streakFreeze':'заморозка серии','xp15':'ускоритель опыта ×1,5','xp2':'ускоритель опыта ×2','xp3':'ускоритель опыта ×3'}[widget.state.inventory['lastChestReward']] ?? 'предмет';
+    showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'Сундук путешественника',child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('🥚',style:TextStyle(fontSize:48)),Text('Серебряное яйцо и $name добавлены в запас!',textAlign:TextAlign.center)])));
   }
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_)=>Scaffold(body:Stack(fit:StackFit.expand,children:[
     Image.asset('assets/backgrounds/path_islands.jpg',fit:BoxFit.cover),
     Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[const Color(0x66200e42),Colors.transparent,const Color(0x55200e42)]))),
     if(widget.state.particles) const SparkleField(count:12),
     SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
-      Positioned.fill(child:GestureDetector(onHorizontalDragStart:(_)=>dragDistance=0,onHorizontalDragUpdate:(d)=>dragDistance+=d.delta.dx,onHorizontalDragEnd:(d){if(dragDistance< -45 || (d.primaryVelocity??0)<-150)changePage(page+1);if(dragDistance>45 || (d.primaryVelocity??0)>150)changePage(page-1);},child:PageView.builder(controller:pages,physics:const NeverScrollableScrollPhysics(),itemCount:2,onPageChanged:(n)=>setState(()=>page=n),itemBuilder:(context,area)=>_area(area,box.biggest)))),
+      Positioned.fill(child:GestureDetector(onHorizontalDragStart:(_)=>dragDistance=0,onHorizontalDragUpdate:(d)=>dragDistance+=d.delta.dx,onHorizontalDragEnd:(d){if(dragDistance< -45 || (d.primaryVelocity??0)<-150)changePage(page+1);if(dragDistance>45 || (d.primaryVelocity??0)>150)changePage(page-1);},child:PageView.builder(controller:pages,physics:const NeverScrollableScrollPhysics(),itemCount:lastOpenPage+1,onPageChanged:(n)=>setState(()=>page=n),itemBuilder:(context,area)=>_area(area,box.biggest)))),
       Positioned(left:8,top:4,child:FilledButton.tonal(onPressed:()=>Navigator.pop(context),child:const Text('‹  Долина'))),
-      Positioned(right:10,top:7,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:const Color(0xcc241a3e),borderRadius:BorderRadius.circular(18),border:Border.all(color:ValleyColors.border)),child:Text('✦ ${widget.state.gems}   ·   ${widget.state.journeyCompleted}/${journeyGames.length}',style:const TextStyle(fontWeight:FontWeight.bold,color:ValleyColors.text)))),
+      Positioned(right:10,top:7,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),decoration:BoxDecoration(color:const Color(0xcc241a3e),borderRadius:BorderRadius.circular(18),border:Border.all(color:ValleyColors.border)),child:Text('✦ ${widget.state.gems}   ·   узлов: ${widget.state.journeyCompleted}',style:const TextStyle(fontWeight:FontWeight.bold,color:ValleyColors.text)))),
       if(page>0) Positioned(left:8,top:box.maxHeight*.45,child:_arrow(Icons.chevron_left,()=>changePage(page-1))),
       if(page<lastOpenPage) Positioned(right:8,top:box.maxHeight*.45,child:_arrow(Icons.chevron_right,()=>changePage(page+1))),
-      if(widget.state.journeyCompleted==journeyGames.length) const Positioned(bottom:8,left:0,right:0,child:Center(child:Text('Путешествие пройдено ✦',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold,shadows:[Shadow(blurRadius:8,color:Colors.black)])))),
     ]))),
   ])));
   Widget _arrow(IconData icon,VoidCallback onTap)=>Material(color:const Color(0xbb241a3e),shape:const CircleBorder(),child:IconButton(onPressed:onTap,icon:Icon(icon,color:Colors.white),tooltip:'Перейти к островам'));
   Widget _area(int area,Size size){
-    final positions=area==0?const [Offset(.16,.68),Offset(.38,.46),Offset(.62,.63),Offset(.84,.39)]:const [Offset(.16,.59),Offset(.38,.37),Offset(.62,.61),Offset(.84,.44)];
+    final positions=area.isEven?const [Offset(.16,.68),Offset(.38,.46),Offset(.62,.63),Offset(.84,.39)]:const [Offset(.16,.59),Offset(.38,.37),Offset(.62,.61),Offset(.84,.44)];
     final nodeSize=math.min(76.0,math.max(54.0,size.height*.20));
     return Stack(children:[
       Positioned.fill(child:CustomPaint(painter:_RoutePainter(positions))),

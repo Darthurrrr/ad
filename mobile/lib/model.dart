@@ -71,6 +71,64 @@ class ValleyState extends ChangeNotifier {
   bool profileRegistered = false;
   int journeyCompleted = 0;
   bool journeyChestClaimed = false;
+  int loginStreak = 0;
+  String lastLoginDay = '';
+  double boostMultiplier = 1;
+  String boostExpires = '';
+  DateTime? get lastLogin => DateTime.tryParse(lastLoginDay);
+  DateTime? get streakDeadline {
+    final day=lastLogin;
+    if(day==null || loginStreak==0) return null;
+    final freezes=(inventory['streakFreeze'] as int? ?? 0).clamp(0,999).toInt();
+    return DateTime(day.year,day.month,day.day+2+freezes);
+  }
+  void recordDailyLogin(DateTime now) {
+    final today=DateTime(now.year,now.month,now.day);
+    final previous=lastLogin;
+    if(previous!=null) {
+      final diff=DateTime.utc(today.year,today.month,today.day).difference(DateTime.utc(previous.year,previous.month,previous.day)).inDays;
+      if(diff<=0) return; // A repeated entry or a clock moving backwards.
+      final missed=diff-1;
+      final freezes=inventory['streakFreeze'] as int? ?? 0;
+      if(missed>freezes) {inventory['streakFreeze']=0;loginStreak=1;}
+      else { inventory['streakFreeze']=freezes-missed; loginStreak++; }
+    } else {loginStreak=1;}
+    lastLoginDay=today.toIso8601String();update();
+  }
+  int streakIconStage(DateTime now) {
+    final deadline=streakDeadline;if(deadline==null) return -1;
+    final remaining=deadline.difference(now);
+    if(remaining>const Duration(hours:24)) return -1;
+    if(remaining<=Duration.zero) return 5;
+    if(remaining<=const Duration(hours:1)) return 4;
+    if(remaining<=const Duration(hours:3)) return 3;
+    if(remaining<=const Duration(hours:6)) return 2;
+    if(remaining<=const Duration(hours:12)) return 1;
+    return 0;
+  }
+  bool buyItem(String id,int price,{bool coinsCurrency=false}) {
+    if(coinsCurrency ? coins<price : gems<price) return false;
+    if(coinsCurrency) {coins-=price;} else {gems-=price;}
+    inventory[id]=(inventory[id] as int? ?? 0)+1;update();return true;
+  }
+  bool useBoost(String id,DateTime now) {
+    const multipliers={'xp15':1.5,'xp2':2.0,'xp3':3.0};
+    final value=multipliers[id];if(value==null || (inventory[id] as int? ?? 0)<1) return false;
+    // Do not silently replace an active boost.
+    if(currentBoost(now)>1) return false;
+    inventory[id]--;boostMultiplier=value;boostExpires=now.add(const Duration(hours:1)).toIso8601String();update();return true;
+  }
+  double currentBoost(DateTime now) {
+    final expiry=DateTime.tryParse(boostExpires);
+    return expiry!=null && now.isBefore(expiry) ? boostMultiplier : 1;
+  }
+  bool placeDecoration(String id) {
+    if(id!='lantern' && id!='trail') return false;
+    final available=inventory[id] as int? ?? 0;if(available<1) return false;
+    final key='placed_$id';final current=inventory[key] as int? ?? 0;if(current>=12) return false;
+    inventory[id]=available-1;inventory[key]=current+1;update();return true;
+  }
+
   Map<String, dynamic> progress = {'shadow_cat': {'level':1, 'xp':0, 'stage':0}};
   Map<String, dynamic> inventory = {};
   List<dynamic> history = [];
@@ -88,8 +146,9 @@ class ValleyState extends ChangeNotifier {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       // Existing saves predate registration and keep their profile unchanged.
       profileRegistered=m['profileRegistered']??true;
-      journeyCompleted=((m['journeyCompleted'] as int?)??0).clamp(0,journeyGames.length).toInt();
+      journeyCompleted=((m['journeyCompleted'] as int?)??0).clamp(0,1000000).toInt();
       journeyChestClaimed=m['journeyChestClaimed']??false;
+      loginStreak=m['loginStreak']??0;lastLoginDay=m['lastLoginDay']??'';boostMultiplier=(m['boostMultiplier'] as num?)?.toDouble()??1;boostExpires=m['boostExpires']??'';
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
       tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
       playerLevel=m['playerLevel']??1; playerXp=m['playerXp']??0; gamesPlayed=m['gamesPlayed']??0;
@@ -101,6 +160,7 @@ class ValleyState extends ChangeNotifier {
       if (owned.isEmpty) owned=['shadow_cat'];
       if (!owned.contains(activePet)) activePet=owned.first;
       progress=Map<String,dynamic>.from(m['progress']??progress); inventory=Map<String,dynamic>.from(m['inventory']??{});
+      for(final id in ['lantern','trail']) { if(inventory['active_$id']==true && inventory['placed_$id']==null) inventory['placed_$id']=1; }
       claimedQuests=List<String>.from(m['claimedQuests']??[]); history=List<dynamic>.from(m['history']??[]); festivalClaimed=m['festivalClaimed']??'';
     } catch (_) { // A corrupt local save should not prevent the app from opening.
       prefs.remove(key);
@@ -111,7 +171,7 @@ class ValleyState extends ChangeNotifier {
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
-      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed}));
+      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -120,7 +180,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/ui/01_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    inventory={}; history=[]; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; update();
+    inventory={}; history=[]; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int festivalGames(DateTime now) {
     final f=FestivalWindow(now);
@@ -151,13 +211,13 @@ class ValleyState extends ChangeNotifier {
     eggs--; tier=0; hits=0; update();
     return HatchResult(reward,isNew,bonus);
   }
-  bool claimJourneyChest() {
+  bool claimJourneyChest({Random? random}) {
     if(journeyCompleted<5 || journeyChestClaimed) return false;
-    journeyChestClaimed=true; eggs++; update(); return true;
+    journeyChestClaimed=true; eggs++; final extras=['streakFreeze','xp15','xp2','xp3']; final item=extras[(random ?? Random()).nextInt(extras.length)]; inventory[item]=(inventory[item] as int? ?? 0)+1; inventory['lastChestReward']=item; update(); return true;
   }
   // Only the currently available journey node can award its crystal.
   bool _completeJourneyLevel(int index, String gameId) {
-    if(index!=journeyCompleted || index<0 || index>=journeyGames.length || journeyGames[index]!=gameId) return false;
+    if(index!=journeyCompleted || index<0 || journeyGames[index%journeyGames.length]!=gameId) return false;
     journeyCompleted++; gems++; return true;
   }
   void recordGame(String title, int correct, int errors, List<int> times, int duration, {int? journeyIndex, String? gameId}) {
@@ -166,10 +226,10 @@ class ValleyState extends ChangeNotifier {
     final avg=times.isEmpty ? 0 : (times.reduce((a,b)=>a+b)/times.length).round();
     gamesPlayed++; lastAccuracy=accuracy;
     if (avg>0 && (bestReaction==0 || avg<bestReaction)) bestReaction=avg;
-    final data=petData(activePet); var level=data['level'] as int; var xp=(data['xp'] as int)+min(20,8+accuracy~/8);
+    final data=petData(activePet); var level=data['level'] as int; var xp=(data['xp'] as int)+(min(20,8+accuracy~/8)*currentBoost(DateTime.now())).round();
     while(level<99 && xp>=100+level*8) { xp-=100+level*8; level++; }
     data['level']=level; data['xp']=level>=99?0:xp; progress[activePet]=data;
-    playerXp+=(8+accuracy/8).round();
+    playerXp+=((8+accuracy/8)*currentBoost(DateTime.now())).round();
     while(playerLevel<99 && playerXp>=100+playerLevel*25) { playerXp-=100+playerLevel*25; playerLevel++; }
     if(playerLevel>=99) playerXp=0;
     history.insert(0,{'title':title,'accuracy':accuracy,'avg':avg,'errors':errors,'duration':duration,'time':DateTime.now().toIso8601String()});
