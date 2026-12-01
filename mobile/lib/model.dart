@@ -4,14 +4,17 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Pet {
-  const Pet(this.id, this.name, this.title, this.rarity);
+  const Pet(this.id, this.name, this.title, this.rarity, {this.formCount=3});
   final String id, name, title, rarity;
-  String image([int stage = 0]) => 'assets/pets/${id}_form${stage + 1}.png';
+  final int formCount;
+  String image([int stage = 0]) => 'assets/pets/${id}_form${stage.clamp(0, formCount-1).toInt() + 1}.png';
 }
 const pets = [
   Pet('shadow_cat', 'Сумрак', 'Кот сумеречных троп', 'common'),
   Pet('moss_turtle', 'Терри', 'Хранитель мшистого сада', 'common'),
   Pet('tide_axolotl', 'Акви', 'Дух лазурного прилива', 'rare'),
+  Pet('moon_rabbit', 'Луми', 'Кролик лунных кристаллов', 'rare', formCount:1),
+  Pet('rain_deer', 'Рин', 'Оленёнок дождевых озёр', 'rare', formCount:1),
   Pet('cloud_fox', 'Небби', 'Лисица небесных островов', 'epic'),
   Pet('starlight_cat', 'Астра', 'Кошка звёздного сада', 'epic'),
   Pet('aurora_stag', 'Аурия', 'Олень сияющей короны', 'legendary'),
@@ -22,6 +25,8 @@ const pets = [
 ];
 const rarityNames = {'common':'Обычный', 'rare':'Редкий', 'epic':'Эпический', 'legendary':'Легендарный', 'mythic':'Мифический'};
 const duplicateGems = {'common':2, 'rare':8, 'epic':20, 'legendary':60, 'mythic':250};
+// Explicit real training sequence; no generated placeholder levels.
+const journeyGames = ['orbit','echo','wind','schulte','stroop','gono','shade','crystal'];
 const eggSkins = ['silver', 'blue', 'purple', 'gold', 'red'];
 const eggRarities = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const eggActions = [6, 9, 13, 18, 24];
@@ -63,6 +68,9 @@ class ValleyState extends ChangeNotifier {
   bool sound = true, music = true, particles = true, dailyClaimed = false, mailClaimed = false;
   List<String> owned = ['shadow_cat'], claimedQuests = [];
   String festivalClaimed = '';
+  bool profileRegistered = false;
+  int journeyCompleted = 0;
+  bool journeyChestClaimed = false;
   Map<String, dynamic> progress = {'shadow_cat': {'level':1, 'xp':0, 'stage':0}};
   Map<String, dynamic> inventory = {};
   List<dynamic> history = [];
@@ -78,6 +86,10 @@ class ValleyState extends ChangeNotifier {
       final raw = prefs.getString(key);
       if (raw == null) return;
       final m = jsonDecode(raw) as Map<String, dynamic>;
+      // Existing saves predate registration and keep their profile unchanged.
+      profileRegistered=m['profileRegistered']??true;
+      journeyCompleted=((m['journeyCompleted'] as int?)??0).clamp(0,journeyGames.length).toInt();
+      journeyChestClaimed=m['journeyChestClaimed']??false;
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
       tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
       playerLevel=m['playerLevel']??1; playerXp=m['playerXp']??0; gamesPlayed=m['gamesPlayed']??0;
@@ -99,7 +111,7 @@ class ValleyState extends ChangeNotifier {
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
-      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed}));
+      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed}));
     notifyListeners();
   }
   void reset() {
@@ -108,7 +120,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/ui/01_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    inventory={}; history=[]; festivalClaimed=''; update();
+    inventory={}; history=[]; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; update();
   }
   int festivalGames(DateTime now) {
     final f=FestivalWindow(now);
@@ -139,7 +151,17 @@ class ValleyState extends ChangeNotifier {
     eggs--; tier=0; hits=0; update();
     return HatchResult(reward,isNew,bonus);
   }
-  void recordGame(String title, int correct, int errors, List<int> times, int duration) {
+  bool claimJourneyChest() {
+    if(journeyCompleted<5 || journeyChestClaimed) return false;
+    journeyChestClaimed=true; eggs++; update(); return true;
+  }
+  // Only the currently available journey node can award its crystal.
+  bool _completeJourneyLevel(int index, String gameId) {
+    if(index!=journeyCompleted || index<0 || index>=journeyGames.length || journeyGames[index]!=gameId) return false;
+    journeyCompleted++; gems++; return true;
+  }
+  void recordGame(String title, int correct, int errors, List<int> times, int duration, {int? journeyIndex, String? gameId}) {
+    if(journeyIndex!=null && gameId!=null) _completeJourneyLevel(journeyIndex,gameId);
     final accuracy=(100*correct/max(1,correct+errors)).round();
     final avg=times.isEmpty ? 0 : (times.reduce((a,b)=>a+b)/times.length).round();
     gamesPlayed++; lastAccuracy=accuracy;

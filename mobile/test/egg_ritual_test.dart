@@ -41,4 +41,18 @@ void main() {
     expect(find.byKey(const ValueKey('assets/pets/egg_blue_stage1.png')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('one swipe on the egg counts as one hit', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final state=ValleyState(await SharedPreferences.getInstance())..eggs=1;
+    tester.view.physicalSize=const Size(1000,500);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home:EggScreen(s:state,play:(_){},random:ZeroRandom())));
+    await tester.drag(find.byKey(const ValueKey('ritual-egg')),const Offset(80,0));
+    await tester.pump();
+    expect(state.hits,1);
+    await tester.pump(const Duration(milliseconds:250));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
