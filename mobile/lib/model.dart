@@ -27,6 +27,25 @@ const eggRarities = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const eggActions = [6, 9, 13, 18, 24];
 const eggChances = [55, 42, 30, 18, 0];
 
+class FestivalWindow {
+  FestivalWindow(DateTime now)
+      : start=DateTime(now.year, now.month, 1),
+        end=DateTime(now.year, now.month, 8),
+        next=DateTime(now.year, now.month+1, 1),
+        active=now.day<8;
+  final DateTime start, end, next;
+  final bool active;
+  String get key => '${start.year}-${start.month.toString().padLeft(2,'0')}';
+  DateTime get deadline => active ? end : next;
+}
+String festivalCountdown(Duration remaining) {
+  final minutes = max(1, (remaining.inSeconds / 60).ceil());
+  final days=minutes ~/ 1440, hours=(minutes%1440)~/60, mins=minutes%60;
+  if(days>0) return '$days дн. $hours ч.';
+  if(hours>0) return '$hours ч. $mins мин.';
+  return '$mins мин.';
+}
+
 class HatchResult {
   HatchResult(this.pet, this.isNew, this.gems);
   final Pet pet;
@@ -43,6 +62,7 @@ class ValleyState extends ChangeNotifier {
   String name = 'Артур', activePet = 'shadow_cat', avatar = 'assets/ui/01_avatar.png';
   bool sound = true, music = true, particles = true, dailyClaimed = false, mailClaimed = false;
   List<String> owned = ['shadow_cat'], claimedQuests = [];
+  String festivalClaimed = '';
   Map<String, dynamic> progress = {'shadow_cat': {'level':1, 'xp':0, 'stage':0}};
   Map<String, dynamic> inventory = {};
   List<dynamic> history = [];
@@ -69,7 +89,7 @@ class ValleyState extends ChangeNotifier {
       if (owned.isEmpty) owned=['shadow_cat'];
       if (!owned.contains(activePet)) activePet=owned.first;
       progress=Map<String,dynamic>.from(m['progress']??progress); inventory=Map<String,dynamic>.from(m['inventory']??{});
-      claimedQuests=List<String>.from(m['claimedQuests']??[]); history=List<dynamic>.from(m['history']??[]);
+      claimedQuests=List<String>.from(m['claimedQuests']??[]); history=List<dynamic>.from(m['history']??[]); festivalClaimed=m['festivalClaimed']??'';
     } catch (_) { // A corrupt local save should not prevent the app from opening.
       prefs.remove(key);
     }
@@ -79,7 +99,7 @@ class ValleyState extends ChangeNotifier {
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
-      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history}));
+      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed}));
     notifyListeners();
   }
   void reset() {
@@ -88,7 +108,20 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/ui/01_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    inventory={}; history=[]; update();
+    inventory={}; history=[]; festivalClaimed=''; update();
+  }
+  int festivalGames(DateTime now) {
+    final f=FestivalWindow(now);
+    if(!f.active) return 0;
+    return history.where((item) {
+      final date=DateTime.tryParse(item['time'] as String? ?? '');
+      return date!=null && !date.isBefore(f.start) && date.isBefore(f.end) && !date.isAfter(now);
+    }).length;
+  }
+  bool claimFestival(DateTime now) {
+    final f=FestivalWindow(now);
+    if(!f.active || festivalGames(now)<3 || festivalClaimed==f.key) return false;
+    festivalClaimed=f.key; gems+=20; update(); return true;
   }
   bool buyEgg() { if (gems < 60) return false; gems-=60; if (eggs==0) { tier=0; hits=0; } eggs++; update(); return true; }
   // Returns a reward only when the current egg hatches; one invocation is one gesture.
