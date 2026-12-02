@@ -1,0 +1,86 @@
+import 'dart:ui';
+import 'package:flutter/material.dart';
+
+abstract final class ValleyColors {
+  static const panel = Color(0xff241a3e);
+  static const panelTop = Color(0xff382753);
+  static const border = Color(0xffa68acf);
+  static const gold = Color(0xffe8c76b);
+  static const text = Color(0xfff2eaf8);
+  static const muted = Color(0xffd2c5e0);
+}
+
+ThemeData valleyTheme() {
+  final base = ThemeData.dark(useMaterial3: true);
+  final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+  return base.copyWith(
+    scaffoldBackgroundColor: const Color(0xff160e2c),
+    colorScheme: const ColorScheme.dark(primary: ValleyColors.gold, secondary: Color(0xffb5e7de), surface: ValleyColors.panel),
+    textTheme: base.textTheme.apply(bodyColor: ValleyColors.text, displayColor: ValleyColors.text),
+    cardTheme: CardThemeData(color: const Color(0xff382752), shape: rounded),
+    filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
+      foregroundColor: const Color(0xff2e1b4a), backgroundColor: ValleyColors.gold,
+      disabledBackgroundColor: const Color(0xff625472), disabledForegroundColor: const Color(0xffd0c6d6),
+      minimumSize: const Size(48, 44), shape: rounded, textStyle: const TextStyle(fontWeight: FontWeight.w700),
+    )),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: ValleyColors.gold, minimumSize: const Size(44,44))),
+    inputDecorationTheme: InputDecorationTheme(
+      filled:true, fillColor:const Color(0xff1c1532), labelStyle:const TextStyle(color:ValleyColors.muted),
+      border:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:const BorderSide(color:ValleyColors.border)),
+      focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(12),borderSide:const BorderSide(color:ValleyColors.gold,width:2)),
+    ),
+  );
+}
+
+class ValleyPanel extends StatelessWidget {
+  const ValleyPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.art});
+  final Widget child;
+  final EdgeInsets padding;
+  final String? art;
+  @override Widget build(BuildContext context) => Container(
+    padding: padding,
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[ValleyColors.panelTop,ValleyColors.panel]),
+      image:art==null?null:DecorationImage(image:AssetImage(art!),fit:BoxFit.cover,colorFilter:const ColorFilter.mode(Color(0xbb160c2b),BlendMode.darken)),
+      borderRadius: BorderRadius.circular(20), border: Border.all(color:ValleyColors.border.withValues(alpha:.7)),
+      boxShadow: const [BoxShadow(color:Color(0x990b0618), blurRadius:24, offset:Offset(0,8))],
+    ), child:child,
+  );
+}
+
+class ValleyDialog extends StatelessWidget {
+  const ValleyDialog({super.key, required this.title, required this.child});
+  final String title;
+  final Widget child;
+  @override Widget build(BuildContext context) => Dialog(
+    backgroundColor:Colors.transparent, elevation:0,
+    insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),
+    child:BackdropFilter(filter:ImageFilter.blur(sigmaX:4,sigmaY:4),child:LayoutBuilder(builder:(context, constraints) => ConstrainedBox(
+      constraints:BoxConstraints(maxWidth:850,maxHeight:constraints.maxHeight),
+      child:ValleyPanel(art:_artForDialog(title),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(children:[Expanded(child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ValleyColors.gold))),IconButton(tooltip:'Закрыть',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),
+        Container(height:1,color:ValleyColors.border.withValues(alpha:.45)),
+        const SizedBox(height:10),
+        Flexible(child:SingleChildScrollView(child:child)),
+      ])),
+    ))),
+  );
+}
+
+String? _artForDialog(String title) {
+  if({'Магазин','Донат','Админ'}.contains(title)) return 'assets/backgrounds/shop_art.jpg';
+  if({'Коллекция','Эволюция','Профиль','Достижения'}.contains(title)) return 'assets/backgrounds/collection_art.jpg';
+  if({'Игры','Задания','Аналитика'}.contains(title)) return 'assets/backgrounds/training_art.jpg';
+  if({'Инвентарь','Почта','Календарь','Настройки','Удалить прогресс?','Как пробудить яйцо','Сундук путешественника'}.contains(title)) return 'assets/backgrounds/inventory_art.jpg';
+  return null;
+}
+
+class ResourceCapsule extends StatelessWidget {
+  const ResourceCapsule({super.key,required this.icon,required this.value,required this.onTap});
+  final String icon; final int value; final VoidCallback onTap;
+  @override Widget build(BuildContext context)=>Semantics(button:true,label:'$value',child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(20),child:Container(
+    padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+    decoration:BoxDecoration(color:const Color(0xdd322048),borderRadius:BorderRadius.circular(20),border:Border.all(color:ValleyColors.border)),
+    child:Row(mainAxisSize:MainAxisSize.min,children:[Image.asset('assets/ui/$icon',width:23,height:23,fit:BoxFit.contain),const SizedBox(width:4),Text('$value',style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(width:4),const Text('+',style:TextStyle(color:ValleyColors.gold))]),
+  )));
+}
