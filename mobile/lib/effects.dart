@@ -110,7 +110,7 @@ class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTick
   }
   void _tick() {
     final now=_clock.elapsedMilliseconds;
-    _points.removeWhere((p)=>now-p.time>280);
+    _points.removeWhere((p)=>now-p.time>460);
     _sparks.removeWhere((p)=>now-p.time>p.life);
     _repaint.value++;
     if (_points.isEmpty && _sparks.isEmpty) _ticker.stop();
@@ -153,13 +153,13 @@ class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTick
         // A small arc on taps, instead of pretending a full-screen swipe.
         final p=_start!;
         _points.removeWhere((point)=>point.stroke==_stroke);
-        _point(p+const Offset(-14,8));
-        _point(p+const Offset(0,-4));
-        _point(p+const Offset(14,-8));
+        _point(p+const Offset(-30,16));
+        _point(p+const Offset(0,-8));
+        _point(p+const Offset(30,-16));
       } else {
         _point(e.localPosition);
       }
-      _burst(e.localPosition,5); _wake();
+      _burst(e.localPosition,9); _wake();
     }
     _pointer=null; _start=null; _last=null;
   }
@@ -198,10 +198,10 @@ class _SlashPainter extends CustomPainter {
     for(var i=1;i<points.length;i++) {
       final a=points[i-1],b=points[i];
       if(a.stroke!=b.stroke) continue;
-      final alpha=(1-(now-b.time)/280).clamp(0.0,1.0).toDouble();
+      final alpha=(1-(now-b.time)/460).clamp(0.0,1.0).toDouble();
       if(alpha<=0) continue;
-      final glow=Paint()..color=const Color(0xffc9b7ff).withValues(alpha:alpha*.65)..strokeWidth=12*alpha..strokeCap=StrokeCap.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,7);
-      final core=Paint()..color=const Color(0xfff8f6ff).withValues(alpha:alpha)..strokeWidth=3.5*alpha..strokeCap=StrokeCap.round;
+      final glow=Paint()..color=const Color(0xffc9b7ff).withValues(alpha:alpha*.65)..strokeWidth=24*alpha..strokeCap=StrokeCap.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,12);
+      final core=Paint()..color=const Color(0xfff8f6ff).withValues(alpha:alpha)..strokeWidth=6.5*alpha..strokeCap=StrokeCap.round;
       canvas.drawLine(a.position,b.position,glow); canvas.drawLine(a.position,b.position,core);
     }
     for(final spark in sparks) {
@@ -294,4 +294,31 @@ class _WindPainter extends CustomPainter {
     }
   }
   @override bool shouldRepaint(covariant _WindPainter oldDelegate)=>oldDelegate.motion!=motion;
+}
+
+/// Gentle rings intensify with evolution without using combat lightning.
+class EvolutionHalo extends StatefulWidget {
+  const EvolutionHalo({super.key,required this.stage});
+  final int stage;
+  @override State<EvolutionHalo> createState()=>_EvolutionHaloState();
+}
+class _EvolutionHaloState extends State<EvolutionHalo> with SingleTickerProviderStateMixin {
+  late final AnimationController motion=AnimationController(vsync:this,duration:const Duration(seconds:12))..repeat();
+  @override void dispose(){motion.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>IgnorePointer(child:RepaintBoundary(child:CustomPaint(painter:_EvolutionHaloPainter(motion,widget.stage),child:const SizedBox.expand())));
+}
+class _EvolutionHaloPainter extends CustomPainter {
+  _EvolutionHaloPainter(this.motion,this.stage):super(repaint:motion);
+  final Animation<double> motion;final int stage;
+  @override void paint(Canvas canvas,Size size){
+    final center=Offset(size.width*.5,size.height*.72);
+    final radius=math.min(size.width,size.height)*.32;
+    for(var i=0;i<stage;i++) {
+      canvas.save();canvas.translate(center.dx,center.dy);canvas.rotate((motion.value*(i.isEven?1:-1)*2+i*.25)*math.pi);
+      final paint=Paint()..color=(i==0?const Color(0xffeacbff):const Color(0xffffdca0)).withValues(alpha:.3)..style=PaintingStyle.stroke..strokeWidth=1.5;
+      canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:radius*2.2,height:radius*(.7+i*.22)),paint);
+      canvas.restore();
+    }
+  }
+  @override bool shouldRepaint(covariant _EvolutionHaloPainter old)=>old.stage!=stage;
 }

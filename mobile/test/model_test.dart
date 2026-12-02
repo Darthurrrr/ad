@@ -29,7 +29,7 @@ void main() {
   });
   test('duplicates are converted once', () {
     state.buyEgg(); HatchResult? result;
-    for(var i=0;i<6;i++) { result=state.hitEgg(FixedRandom(98)); }
+    for(var i=0;i<6;i++) { result=state.hitEgg(FixedRandom(95)); }
     expect(result!.pet.id,'shadow_cat'); expect(result.isNew,isFalse); expect(state.gems,2);
   });
   test('cracks progress monotonically for every rarity and reset only on upgrade', () async {

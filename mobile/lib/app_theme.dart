@@ -33,13 +33,15 @@ ThemeData valleyTheme() {
 }
 
 class ValleyPanel extends StatelessWidget {
-  const ValleyPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16)});
+  const ValleyPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.art});
   final Widget child;
   final EdgeInsets padding;
+  final String? art;
   @override Widget build(BuildContext context) => Container(
     padding: padding,
     decoration: BoxDecoration(
       gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[ValleyColors.panelTop,ValleyColors.panel]),
+      image:art==null?null:DecorationImage(image:AssetImage(art!),fit:BoxFit.cover,colorFilter:const ColorFilter.mode(Color(0xbb160c2b),BlendMode.darken)),
       borderRadius: BorderRadius.circular(20), border: Border.all(color:ValleyColors.border.withValues(alpha:.7)),
       boxShadow: const [BoxShadow(color:Color(0x990b0618), blurRadius:24, offset:Offset(0,8))],
     ), child:child,
@@ -55,7 +57,7 @@ class ValleyDialog extends StatelessWidget {
     insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),
     child:BackdropFilter(filter:ImageFilter.blur(sigmaX:4,sigmaY:4),child:LayoutBuilder(builder:(context, constraints) => ConstrainedBox(
       constraints:BoxConstraints(maxWidth:850,maxHeight:constraints.maxHeight),
-      child:ValleyPanel(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      child:ValleyPanel(art:_artForDialog(title),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[Expanded(child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ValleyColors.gold))),IconButton(tooltip:'Закрыть',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),
         Container(height:1,color:ValleyColors.border.withValues(alpha:.45)),
         const SizedBox(height:10),
@@ -63,6 +65,14 @@ class ValleyDialog extends StatelessWidget {
       ])),
     ))),
   );
+}
+
+String? _artForDialog(String title) {
+  if({'Магазин','Донат','Админ'}.contains(title)) return 'assets/backgrounds/shop_art.jpg';
+  if({'Коллекция','Эволюция','Профиль','Достижения'}.contains(title)) return 'assets/backgrounds/collection_art.jpg';
+  if({'Игры','Задания','Аналитика'}.contains(title)) return 'assets/backgrounds/training_art.jpg';
+  if({'Инвентарь','Почта','Календарь','Настройки','Удалить прогресс?','Как пробудить яйцо','Сундук путешественника'}.contains(title)) return 'assets/backgrounds/inventory_art.jpg';
+  return null;
 }
 
 class ResourceCapsule extends StatelessWidget {

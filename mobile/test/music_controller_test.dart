@@ -9,6 +9,7 @@ class FakeOutput implements MusicOutput {
   @override Future<void> playLoop(String asset) async { calls.add('play:$asset'); await blockStart?.future; }
   @override Future<void> pause() async {calls.add('pause');}
   @override Future<void> resume() async {calls.add('resume');}
+  @override Future<void> setVolume(double volume) async {calls.add('volume:$volume');}
   @override Future<void> dispose() async {calls.add('dispose');}
 }
 void main() {
@@ -44,4 +45,36 @@ void main() {
     await controller.synchronize(loading:false,enabled:false,foreground:true);
     expect(output.calls,isEmpty);await controller.dispose();
   });
+  test('music ducks during effects and returns to its prior volume', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    await controller.setDucked(true);await controller.setDucked(false);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.14','volume:0.35']);
+    await controller.dispose();
+  });
+
+  test('training is quieter, effects duck further, and exit restores volume', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    await controller.setTraining(true);
+    await controller.setDucked(true);
+    await controller.setDucked(false);
+    await controller.setTraining(false);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.24','volume:0.1','volume:0.24','volume:0.35']);
+    await controller.dispose();
+  });
+  test('training respects mute and pause, including track initialization', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:false,enabled:false,foreground:true);
+    await controller.setTraining(true);
+    expect(output.calls,isEmpty);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.24']);
+    await controller.synchronize(loading:false,enabled:true,foreground:false);
+    await controller.setTraining(false);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.24','pause','volume:0.35','resume']);
+    await controller.dispose();
+  });
+
 }

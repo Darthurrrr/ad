@@ -4,17 +4,18 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Pet {
-  const Pet(this.id, this.name, this.title, this.rarity, {this.formCount=3});
+  const Pet(this.id, this.name, this.title, this.rarity, {this.formCount=3, this.summonable=true});
   final String id, name, title, rarity;
   final int formCount;
+  final bool summonable;
   String image([int stage = 0]) => 'assets/pets/${id}_form${stage.clamp(0, formCount-1).toInt() + 1}.png';
 }
 const pets = [
   Pet('shadow_cat', 'Сумрак', 'Кот сумеречных троп', 'common'),
   Pet('moss_turtle', 'Терри', 'Хранитель мшистого сада', 'common'),
   Pet('tide_axolotl', 'Акви', 'Дух лазурного прилива', 'rare'),
-  Pet('moon_rabbit', 'Луми', 'Кролик лунных кристаллов', 'rare', formCount:1),
-  Pet('rain_deer', 'Рин', 'Оленёнок дождевых озёр', 'rare', formCount:1),
+  Pet('moon_rabbit', 'Луми', 'Кролик лунных кристаллов', 'rare', formCount:1, summonable:false),
+  Pet('rain_deer', 'Рин', 'Оленёнок дождевых озёр', 'rare', formCount:1, summonable:false),
   Pet('cloud_fox', 'Небби', 'Лисица небесных островов', 'epic'),
   Pet('starlight_cat', 'Астра', 'Кошка звёздного сада', 'epic'),
   Pet('aurora_stag', 'Аурия', 'Олень сияющей короны', 'legendary'),
@@ -22,6 +23,20 @@ const pets = [
   Pet('dusk_moth', 'Селена', 'Мотылёк сумеречных созвездий', 'epic'),
   Pet('kitsune', 'Кицунэ', 'Девятихвостая хранительница', 'mythic'),
   Pet('fenrir', 'Фенрир', 'Волк древних рун', 'mythic'),
+  Pet('velvet_cat', 'Бархат', 'Кот лунных кристаллов', 'common'),
+  Pet('wood_mouse', 'Мия', 'Мышка лесных троп', 'common'),
+  Pet('forest_raccoon', 'Енни', 'Енот лесных троп', 'common'),
+  Pet('river_otter', 'Отти', 'Выдра речных заводей', 'rare'),
+  Pet('water_drop', 'Капля', 'Дух чистой воды', 'rare'),
+  Pet('tide_wisp', 'Прилив', 'Дух водных брызг', 'rare'),
+  Pet('moss_wisp', 'Росток', 'Дух мшистого камня', 'rare'),
+  Pet('ember_wisp', 'Уголёк', 'Дух тёплого огня', 'rare'),
+  Pet('star_wisp', 'Искорка', 'Дух звёздного неба', 'epic'),
+  Pet('crystal_golem', 'Кристалл', 'Страж сияющих камней', 'epic'),
+  Pet('leaf_spirit', 'Листик', 'Дух цветущей рощи', 'epic'),
+  Pet('shadow_bat', 'Нокси', 'Дух ночных крыльев', 'epic'),
+  Pet('moon_jelly', 'Медуза', 'Дух лунного моря', 'legendary'),
+  Pet('phoenix', 'Феникс', 'Дух пламенного рассвета', 'legendary'),
 ];
 const rarityNames = {'common':'Обычный', 'rare':'Редкий', 'epic':'Эпический', 'legendary':'Легендарный', 'mythic':'Мифический'};
 const duplicateGems = {'common':2, 'rare':8, 'epic':20, 'legendary':60, 'mythic':250};
@@ -195,6 +210,20 @@ class ValleyState extends ChangeNotifier {
     if(!f.active || festivalGames(now)<3 || festivalClaimed==f.key) return false;
     festivalClaimed=f.key; gems+=20; update(); return true;
   }
+  bool exchangeGemsForCoins({int gemsCost=10,int coinAmount=100}) {
+    if(gemsCost<=0 || coinAmount<=0 || gems<gemsCost) return false;
+    gems-=gemsCost;coins+=coinAmount;update();return true;
+  }
+  // Local test grants are not real purchases and are not server-secured.
+  void grantTestCurrency({int gemsAmount=0,int coinsAmount=0}) {
+    if(gemsAmount<0 || coinsAmount<0) return;
+    gems+=gemsAmount;coins+=coinsAmount;update();
+  }
+  bool unlockNextEvolutionForTesting() {
+    final data=petData(activePet);final current=data['stage'] as int? ?? 0;
+    if(current>=pet.formCount-1) return false;
+    data['stage']=current+1;progress[activePet]=data;update();return true;
+  }
   bool buyEgg() { if (gems < 60) return false; gems-=60; if (eggs==0) { tier=0; hits=0; } eggs++; update(); return true; }
   // Returns a reward only when the current egg hatches; one invocation is one gesture.
   HatchResult? hitEgg(Random random) {
@@ -203,7 +232,7 @@ class ValleyState extends ChangeNotifier {
     if (hits < eggActions[tier]) { update(); return null; }
     if (tier < 4 && random.nextInt(100) < eggChances[tier]) { tier++; hits=0; update(); return null; }
     final rarity=eggRarities[tier];
-    final candidates=pets.where((p)=>p.rarity==rarity).toList();
+    final candidates=pets.where((p)=>p.rarity==rarity && p.summonable).toList();
     final reward=candidates[random.nextInt(candidates.length)];
     final isNew=!owned.contains(reward.id);
     final bonus=isNew ? 0 : duplicateGems[rarity]!;

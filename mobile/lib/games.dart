@@ -5,6 +5,7 @@ import 'model.dart';
 import 'effects.dart';
 import 'app_theme.dart';
 import 'game_logic.dart';
+import 'training_music_scope.dart';
 
 class GameInfo { const GameInfo(this.id,this.icon,this.title,this.tag,this.description); final String id,icon,title,tag,description; }
 const games=[
@@ -125,12 +126,19 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   bool started=false,finished=false,locked=false,signal=false,responded=false,answerReady=false,showTarget=false,early=false,waiting=false;
   String feedback=''; List<int> order=[]; List<bool> echoTrials=[]; int onset=0; Offset? pointer;
   int? liftedA, liftedB;
+  ValueChanged<bool>? _trainingMusic;
   int get total => switch(widget.game.id){'orbit'=>8,'echo'=>12,'wind'=>12,'schulte'=>25,'stroop'=>10,'shade'=>10,'crystal'=>6,_=>16};
   int get windLimit => 1800-(round-1)*50;
   @override void initState(){super.initState();rng=widget.random ?? Random();crystalSequence=CrystalSequence(rng);WidgetsBinding.instance.addObserver(this);}
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    final next=TrainingMusicScope.maybeOf(context)?.onTrainingChanged;
+    if(next!=_trainingMusic && started && !finished) { _trainingMusic?.call(false); next?.call(true); }
+    _trainingMusic=next;
+  }
   @override void didChangeAppLifecycleState(AppLifecycleState state) {
     if(state!=AppLifecycleState.resumed && started && !finished){
-      cancelTimers(); stopwatch.stop();
+      cancelTimers(); stopwatch.stop(); _trainingMusic?.call(false);
       setState((){started=false;feedback='Тренировка прервана. Начни заново, когда будешь готов.';});
     }
   }
@@ -138,6 +146,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   void cancelTimers(){epoch++;for(final t in timers){t.cancel();}timers.clear();}
   void begin(){
     if(widget.game.id=='echo' && !widget.state.sound) return;
+    _trainingMusic?.call(true);
     cancelTimers();crystalSequence.reset();setState((){started=true;finished=false;round=0;correct=0;errors=0;next=1;times.clear();feedback='';stopwatch..reset()..start();});
     if(widget.game.id=='schulte'){order=List.generate(25,(i)=>i+1)..shuffle(rng);onset=stopwatch.elapsedMilliseconds;setState((){});}
     else if(widget.game.id=='echo'){echoTrials=[...List.filled(4,true),...List.filled(8,false)]..shuffle(rng);nextRound();}
@@ -197,20 +206,20 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if(widget.game.id=='orbit') showTarget=true;
     setState(()=>feedback=ok?'Отлично!':missed?'Время вышло. Попробуй ещё раз.':'Не совсем, попробуй в следующем раунде.');later(550,nextRound);
   }
-  void finish(){cancelTimers();stopwatch.stop();widget.state.recordGame(widget.game.title,correct,errors,times,stopwatch.elapsedMilliseconds,journeyIndex:widget.journeyIndex,gameId:widget.game.id);setState(()=>finished=true);widget.play('reward');}
+  void finish(){cancelTimers();stopwatch.stop();_trainingMusic?.call(false);widget.state.recordGame(widget.game.title,correct,errors,times,stopwatch.elapsedMilliseconds,journeyIndex:widget.journeyIndex,gameId:widget.game.id);setState(()=>finished=true);widget.play('reward');}
   void tapSignal(){
     if(widget.game.id=='echo'&&!signal){if(waiting&&!early&&!responded){early=true;errors++;setState(()=>feedback='Слишком рано — дождись сигнала.');}return;}
     if(responded)return;responded=true;final ok=target==1;
     if(ok){correct++;reaction();}else{errors++;}widget.play(ok?'correct':'error');setState(()=>feedback=ok?'Верный сигнал':'Ложный сигнал');
   }
-  @override void dispose(){cancelTimers();stopwatch.stop();WidgetsBinding.instance.removeObserver(this);super.dispose();}
+  @override void dispose(){if(started && !finished) _trainingMusic?.call(false);cancelTimers();stopwatch.stop();WidgetsBinding.instance.removeObserver(this);super.dispose();}
   @override Widget build(BuildContext context){
     final accuracy=(100*correct/max(1,correct+errors)).round();
     final progress=widget.game.id=='schulte'?next-1:round;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
       Image.asset('assets/backgrounds/sakura_valley.jpg',fit:BoxFit.cover),Container(color:const Color(0xd9181030)),
       if(widget.state.particles) const SparkleField(color:Color(0xffdec9ff),count:7),
-      SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
+      SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(art:'assets/backgrounds/training_art.jpg',padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
         Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),Expanded(child:Text(widget.game.title,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:ValleyColors.gold))),const SizedBox(width:8),Text(finished?'Итог':started?'$progress / $total':'',style:const TextStyle(fontWeight:FontWeight.bold))]),
         if(started&&!finished) LinearProgressIndicator(value:progress/total,minHeight:3,color:ValleyColors.gold,backgroundColor:const Color(0xff4c3b62)),
         Expanded(child:LayoutBuilder(builder:(context,box){

@@ -11,6 +11,7 @@ abstract class MusicOutput {
   Future<void> playLoop(String asset);
   Future<void> pause();
   Future<void> resume();
+  Future<void> setVolume(double volume);
   Future<void> dispose();
 }
 
@@ -23,6 +24,7 @@ class PlayerMusicOutput implements MusicOutput {
   }
   @override Future<void> pause() => _player.pause();
   @override Future<void> resume() => _player.resume();
+  @override Future<void> setVolume(double volume) => _player.setVolume(volume);
   @override Future<void> dispose() => _player.dispose();
 }
 
@@ -34,6 +36,10 @@ class MusicController {
   bool loading = true, enabled = true, foreground = true, _disposed = false;
   String? _current;
   bool _playing = false;
+  bool _ducked = false;
+  bool _training = false;
+  // Sound effects duck the already-lower game volume without restarting music.
+  double get _volume => _ducked ? (_training ? .10 : .14) : (_training ? .24 : .35);
   Future<void> _queue = Future.value();
 
   Future<void> synchronize({required bool loading, required bool enabled, required bool foreground}) {
@@ -48,12 +54,21 @@ class MusicController {
       if (_current != target) {
         await output.playLoop(target);
         _current=target; _playing=true;
+        if (_ducked || _training) await output.setVolume(_volume);
       } else if (!_playing) {
         await output.resume(); _playing=true;
       }
     }).catchError((Object _) { _current=null; _playing=false; });
     return _queue;
   }
+  Future<void> _updateVolume() {
+    _queue=_queue.then((_) async {
+      if (!_disposed && _current!=null) await output.setVolume(_volume);
+    }).catchError((Object _) {});
+    return _queue;
+  }
+  Future<void> setDucked(bool value) { _ducked=value; return _updateVolume(); }
+  Future<void> setTraining(bool value) { _training=value; return _updateVolume(); }
   Future<void> dispose() {
     _disposed=true;
     _queue=_queue.then((_)=>output.dispose()).catchError((Object _) {});
