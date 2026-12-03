@@ -49,7 +49,7 @@ void main() {
     final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
     await controller.synchronize(loading:false,enabled:true,foreground:true);
     await controller.setDucked(true);await controller.setDucked(false);
-    expect(output.calls,['play:${backgroundTracks.first}','volume:0.14','volume:0.35']);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.08','volume:0.28']);
     await controller.dispose();
   });
 
@@ -60,7 +60,7 @@ void main() {
     await controller.setDucked(true);
     await controller.setDucked(false);
     await controller.setTraining(false);
-    expect(output.calls,['play:${backgroundTracks.first}','volume:0.24','volume:0.1','volume:0.24','volume:0.35']);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.19','volume:0.08','volume:0.19','volume:0.28']);
     await controller.dispose();
   });
   test('training respects mute and pause, including track initialization', () async {
@@ -69,11 +69,19 @@ void main() {
     await controller.setTraining(true);
     expect(output.calls,isEmpty);
     await controller.synchronize(loading:false,enabled:true,foreground:true);
-    expect(output.calls,['play:${backgroundTracks.first}','volume:0.24']);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.19']);
     await controller.synchronize(loading:false,enabled:true,foreground:false);
     await controller.setTraining(false);
     await controller.synchronize(loading:false,enabled:true,foreground:true);
-    expect(output.calls,['play:${backgroundTracks.first}','volume:0.24','pause','volume:0.35','resume']);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.19','pause','volume:0.28','resume']);
+    await controller.dispose();
+  });
+
+  test('shop lowers music without restarting it', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    await controller.setShop(true);await controller.setShop(false);
+    expect(output.calls,['play:${backgroundTracks.first}','volume:0.16','volume:0.28']);
     await controller.dispose();
   });
 

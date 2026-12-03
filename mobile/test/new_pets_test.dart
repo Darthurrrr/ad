@@ -19,13 +19,13 @@ void main(){
     expect(pets.where((p)=>['moon_rabbit','rain_deer'].contains(p.id)).every((p)=>!p.summonable),true);
     final rare=pets.where((p)=>p.rarity=='rare'&&p.summonable).toList();
     for(var i=0;i<rare.length;i++){
-      final state=ValleyState(prefs)..eggs=1..tier=1..hits=8;
+      final state=ValleyState(prefs)..eggs=1..tier=1..hits=eggActions[1]-1;
       final reward=state.hitEgg(Pick(i));expect(reward!.pet.summonable,true);
       expect(['moon_rabbit','rain_deer'],isNot(contains(reward.pet.id)));
     }
   });
   test('all provided creature families have three forms and an egg pool',(){
-    for(final id in ['velvet_cat','wood_mouse','forest_raccoon','river_otter','water_drop','tide_wisp','moss_wisp','ember_wisp','star_wisp','crystal_golem','leaf_spirit','shadow_bat','moon_jelly','phoenix']){
+    for(final id in ['velvet_cat','wood_mouse','forest_raccoon','river_otter','water_drop','tide_wisp','moss_wisp','ember_wisp','stella','sakura_stag','lunar_stag']){
       final pet=pets.firstWhere((p)=>p.id==id);expect(pet.formCount,3);expect(pet.summonable,true);
       for(var i=0;i<3;i++) expect(pet.image(i),'assets/pets/${id}_form${i+1}.png');
     }

@@ -17,11 +17,13 @@ const pets = [
   Pet('moon_rabbit', 'Луми', 'Кролик лунных кристаллов', 'rare', formCount:1, summonable:false),
   Pet('rain_deer', 'Рин', 'Оленёнок дождевых озёр', 'rare', formCount:1, summonable:false),
   Pet('cloud_fox', 'Небби', 'Лисица небесных островов', 'epic'),
-  Pet('starlight_cat', 'Астра', 'Кошка звёздного сада', 'epic'),
   Pet('aurora_stag', 'Аурия', 'Олень сияющей короны', 'legendary'),
   Pet('sun_lion', 'Сол', 'Лев солнечного зала', 'legendary'),
   Pet('dusk_moth', 'Селена', 'Мотылёк сумеречных созвездий', 'epic'),
   Pet('kitsune', 'Кицунэ', 'Девятихвостая хранительница', 'mythic'),
+  Pet('stella', 'Стелла', 'Небесный голубь', 'mythic'),
+  Pet('sakura_stag', 'Сакура', 'Дух цветущего леса', 'legendary'),
+  Pet('lunar_stag', 'Лунария', 'Дух лунного леса', 'legendary'),
   Pet('fenrir', 'Фенрир', 'Волк древних рун', 'mythic'),
   Pet('velvet_cat', 'Бархат', 'Кот лунных кристаллов', 'common'),
   Pet('wood_mouse', 'Мия', 'Мышка лесных троп', 'common'),
@@ -31,21 +33,26 @@ const pets = [
   Pet('tide_wisp', 'Прилив', 'Дух водных брызг', 'rare'),
   Pet('moss_wisp', 'Росток', 'Дух мшистого камня', 'rare'),
   Pet('ember_wisp', 'Уголёк', 'Дух тёплого огня', 'rare'),
-  Pet('star_wisp', 'Искорка', 'Дух звёздного неба', 'epic'),
-  Pet('crystal_golem', 'Кристалл', 'Страж сияющих камней', 'epic'),
-  Pet('leaf_spirit', 'Листик', 'Дух цветущей рощи', 'epic'),
-  Pet('shadow_bat', 'Нокси', 'Дух ночных крыльев', 'epic'),
-  Pet('moon_jelly', 'Медуза', 'Дух лунного моря', 'legendary'),
-  Pet('phoenix', 'Феникс', 'Дух пламенного рассвета', 'legendary'),
 ];
 const rarityNames = {'common':'Обычный', 'rare':'Редкий', 'epic':'Эпический', 'legendary':'Легендарный', 'mythic':'Мифический'};
 const duplicateGems = {'common':2, 'rare':8, 'epic':20, 'legendary':60, 'mythic':250};
 // Explicit real training sequence; no generated placeholder levels.
-const journeyGames = ['orbit','echo','wind','schulte','stroop','gono','shade','crystal'];
+const journeyGames = ['orbit','echo','wind','schulte','stroop','gono','shade','crystal','fireflies','constellations'];
 const eggSkins = ['silver', 'blue', 'purple', 'gold', 'red'];
 const eggRarities = ['common', 'rare', 'epic', 'legendary', 'mythic'];
-const eggActions = [6, 9, 13, 18, 24];
+const eggActions = [5, 7, 10, 14, 19];
 const eggChances = [55, 42, 30, 18, 0];
+
+
+const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
+const featuredPets = ['stella','kitsune','fenrir'];
+DateTime bannerWeek(DateTime now) => DateTime(now.year,now.month,now.day - now.weekday + 1);
+DateTime nextBannerChange(DateTime now) { final start=bannerWeek(now); return DateTime(start.year,start.month,start.day+7); }
+String weeklyFeaturedPet(DateTime now) {
+  final start=bannerWeek(now);
+  final weeks=DateTime.utc(start.year,start.month,start.day).difference(DateTime.utc(2026,1,5)).inDays ~/ 7;
+  return featuredPets[weeks % featuredPets.length];
+}
 
 class FestivalWindow {
   FestivalWindow(DateTime now)
@@ -79,10 +86,14 @@ class ValleyState extends ChangeNotifier {
   static const key = 'lunar_valley_mobile_v1';
   int coins = 120, gems = 60, eggs = 0, tier = 0, hits = 0;
   int playerLevel = 1, playerXp = 0, gamesPlayed = 0, lastAccuracy = 0, bestReaction = 0, affection = 0;
-  String name = 'Артур', activePet = 'shadow_cat', avatar = 'assets/ui/01_avatar.png';
+  String name = 'Артур', activePet = 'shadow_cat', avatar = 'assets/streak/main_avatar.png';
   bool sound = true, music = true, particles = true, dailyClaimed = false, mailClaimed = false;
   List<String> owned = ['shadow_cat'], claimedQuests = [];
   String festivalClaimed = '';
+  int checkinDay=0; String checkinLast='', weeklyClaimed='', dailyQuestClaimed='';
+  int summonRemaining=0;
+  String summonFeatured='';
+  List<dynamic> summonHistory=[];
   bool profileRegistered = false;
   int journeyCompleted = 0;
   bool journeyChestClaimed = false;
@@ -122,7 +133,7 @@ class ValleyState extends ChangeNotifier {
     return 0;
   }
   bool buyItem(String id,int price,{bool coinsCurrency=false}) {
-    if(coinsCurrency ? coins<price : gems<price) return false;
+    if(id=='lantern' || id=='trail' || (coinsCurrency ? coins<price : gems<price)) return false;
     if(coinsCurrency) {coins-=price;} else {gems-=price;}
     inventory[id]=(inventory[id] as int? ?? 0)+1;update();return true;
   }
@@ -136,12 +147,6 @@ class ValleyState extends ChangeNotifier {
   double currentBoost(DateTime now) {
     final expiry=DateTime.tryParse(boostExpires);
     return expiry!=null && now.isBefore(expiry) ? boostMultiplier : 1;
-  }
-  bool placeDecoration(String id) {
-    if(id!='lantern' && id!='trail') return false;
-    final available=inventory[id] as int? ?? 0;if(available<1) return false;
-    final key='placed_$id';final current=inventory[key] as int? ?? 0;if(current>=12) return false;
-    inventory[id]=available-1;inventory[key]=current+1;update();return true;
   }
 
   Map<String, dynamic> progress = {'shadow_cat': {'level':1, 'xp':0, 'stage':0}};
@@ -171,12 +176,28 @@ class ValleyState extends ChangeNotifier {
       name=m['name']??name; activePet=m['activePet']??activePet; avatar=m['avatar']??avatar;
       sound=m['sound']??true; music=m['music']??true; particles=m['particles']??true;
       dailyClaimed=m['dailyClaimed']??false; mailClaimed=m['mailClaimed']??false;
-      owned=List<String>.from(m['owned']??owned).where((id)=>pets.any((p)=>p.id==id)).toList();
+      checkinDay=((m['checkinDay'] as int?)??0).clamp(0,7).toInt();checkinLast=m['checkinLast']??'';weeklyClaimed=m['weeklyClaimed']??'';dailyQuestClaimed=m['dailyQuestClaimed']??'';
+      final oldOwned=List<String>.from(m['owned']??owned);
+      for(final id in oldOwned.toSet()) { gems+=removedPetCompensation[id] ?? 0; }
+      owned=oldOwned.where((id)=>pets.any((p)=>p.id==id)).toList();
+      if(avatar=='assets/ui/01_avatar.png' || removedPetCompensation.keys.any((id)=>avatar.startsWith('assets/pets/${id}_'))) avatar='assets/streak/main_avatar.png';
       if (owned.isEmpty) owned=['shadow_cat'];
       if (!owned.contains(activePet)) activePet=owned.first;
-      progress=Map<String,dynamic>.from(m['progress']??progress); inventory=Map<String,dynamic>.from(m['inventory']??{});
-      for(final id in ['lantern','trail']) { if(inventory['active_$id']==true && inventory['placed_$id']==null) inventory['placed_$id']=1; }
+      progress=Map<String,dynamic>.from(m['progress']??progress); for(final id in removedPetCompensation.keys) {progress.remove(id);}
+      summonRemaining=((m['summonRemaining'] as int?)??0).clamp(0,eggs.clamp(0,5)).toInt();
+      summonFeatured=featuredPets.contains(m['summonFeatured']) ? m['summonFeatured'] as String : '';
+      if(summonRemaining==0) summonFeatured='';
+      summonHistory=List<dynamic>.from(m['summonHistory']??[]).take(30).toList();
+      inventory=Map<String,dynamic>.from(m['inventory']??{});
+      var decorationRefund=false;
+      for(final id in ['lantern','trail']) {
+        final held=inventory.remove(id) as int? ?? 0;
+        final placed=inventory.remove('placed_$id') as int? ?? (inventory['active_$id']==true?1:0);
+        inventory.remove('active_$id');
+        if(held+placed>0) { if(id=='lantern') {coins+=(held+placed)*180;} else {gems+=(held+placed)*30;} decorationRefund=true; }
+      }
       claimedQuests=List<String>.from(m['claimedQuests']??[]); history=List<dynamic>.from(m['history']??[]); festivalClaimed=m['festivalClaimed']??'';
+      if(oldOwned.any(removedPetCompensation.containsKey) || decorationRefund) update();
     } catch (_) { // A corrupt local save should not prevent the app from opening.
       prefs.remove(key);
     }
@@ -186,17 +207,51 @@ class ValleyState extends ChangeNotifier {
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
+      'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
+      'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,
       'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
     coins=120; gems=60; eggs=0; tier=0; hits=0; playerLevel=1; playerXp=0;
     gamesPlayed=0; lastAccuracy=0; bestReaction=0; affection=0;
-    name='Артур'; activePet='shadow_cat'; avatar='assets/ui/01_avatar.png';
+    name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    inventory={}; history=[]; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
+  int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
+  bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}
+  int nextCheckinDay(DateTime now) {
+    final last=DateTime.tryParse(checkinLast);
+    if(last==null || _calendarDiff(now,last)>1 || checkinDay>=7) return 1;
+    return checkinDay+1;
+  }
+  bool claimCheckin(DateTime now) {
+    if(!canClaimCheckin(now)) return false;
+    checkinDay=nextCheckinDay(now);checkinLast=DateTime(now.year,now.month,now.day).toIso8601String();
+    switch(checkinDay) {
+      case 1: gems+=5;
+      case 2: coins+=100;
+      case 3: gems+=10;
+      case 4: coins+=150;
+      case 5: gems+=15;
+      case 6: coins+=250;
+      case 7:
+        final remaining=pets.where((p)=>p.rarity=='epic' && p.summonable && !owned.contains(p.id));
+        if(remaining.isEmpty) {gems+=20;} else {final reward=remaining.first;owned.add(reward.id);progress[reward.id]={'level':1,'xp':0,'stage':0};}
+    }
+    update();return true;
+  }
+  String dayKey(DateTime now)=>DateTime(now.year,now.month,now.day).toIso8601String();
+  bool dailyQuestReady(DateTime now)=>dailyQuestClaimed!=dayKey(now) && history.any((h){final d=DateTime.tryParse(h['time'] as String? ?? '');return d!=null && _calendarDiff(now,d)==0 && !d.isAfter(now);});
+  bool claimDailyQuest(DateTime now){if(!dailyQuestReady(now))return false;dailyQuestClaimed=dayKey(now);gems+=5;update();return true;}
+  int weeklyGames(DateTime now) {
+    final start=bannerWeek(now);final end=DateTime(start.year,start.month,start.day+7);
+    return history.where((h){final d=DateTime.tryParse(h['time'] as String? ?? '');return d!=null && !d.isBefore(start) && d.isBefore(end) && !d.isAfter(now);}).length;
+  }
+  bool weeklyRewardReady(DateTime now)=>weeklyClaimed!=bannerWeek(now).toIso8601String() && weeklyGames(now)>=5;
+  bool claimWeekly(DateTime now) {if(!weeklyRewardReady(now))return false;weeklyClaimed=bannerWeek(now).toIso8601String();gems+=25;inventory['evolutionStone']=(inventory['evolutionStone'] as int? ?? 0)+1;update();return true;}
   int festivalGames(DateTime now) {
     final f=FestivalWindow(now);
     if(!f.active) return 0;
@@ -225,6 +280,11 @@ class ValleyState extends ChangeNotifier {
     data['stage']=current+1;progress[activePet]=data;update();return true;
   }
   bool buyEgg() { if (gems < 60) return false; gems-=60; if (eggs==0) { tier=0; hits=0; } eggs++; update(); return true; }
+  bool startSummonBatch(int count,{String featured=''}) {
+    if(summonRemaining>0 || (count!=1 && count!=5) || eggs<count || (featured.isNotEmpty && !featuredPets.contains(featured))) return false;
+    if(featured.isNotEmpty && (hits>0 || tier>0)) return false;
+    summonRemaining=count; summonFeatured=featured; update(); return true;
+  }
   // Returns a reward only when the current egg hatches; one invocation is one gesture.
   HatchResult? hitEgg(Random random) {
     if (eggs <= 0) return null;
@@ -233,11 +293,19 @@ class ValleyState extends ChangeNotifier {
     if (tier < 4 && random.nextInt(100) < eggChances[tier]) { tier++; hits=0; update(); return null; }
     final rarity=eggRarities[tier];
     final candidates=pets.where((p)=>p.rarity==rarity && p.summonable).toList();
-    final reward=candidates[random.nextInt(candidates.length)];
+    Pet reward;
+    if(rarity=='mythic' && summonRemaining>0 && summonFeatured.isNotEmpty) {
+      final others=candidates.where((p)=>p.id!=summonFeatured).toList();
+      reward=random.nextInt(2)==0 ? candidates.firstWhere((p)=>p.id==summonFeatured) : others[random.nextInt(others.length)];
+    } else {reward=candidates[random.nextInt(candidates.length)];}
     final isNew=!owned.contains(reward.id);
     final bonus=isNew ? 0 : duplicateGems[rarity]!;
     if (isNew) { owned.add(reward.id); progress[reward.id]={'level':1,'xp':0,'stage':0}; } else { gems+=bonus; }
-    eggs--; tier=0; hits=0; update();
+    summonHistory.insert(0,{'pet':reward.id,'isNew':isNew,'gems':bonus,'banner':summonFeatured,'time':DateTime.now().toIso8601String()});
+    if(summonHistory.length>30) summonHistory=summonHistory.sublist(0,30);
+    eggs--; tier=0; hits=0;
+    if(summonRemaining>0) {summonRemaining--;if(summonRemaining==0) summonFeatured='';}
+    update();
     return HatchResult(reward,isNew,bonus);
   }
   bool claimJourneyChest({Random? random}) {

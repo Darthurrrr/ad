@@ -42,11 +42,11 @@ void main(){
     for(var i=0;i<8;i++) s.recordGame('test',1,0,[],1,journeyIndex:i,gameId:journeyGames[i]);
     expect(s.claimJourneyChest(random:ZeroRandom()),true);expect(s.eggs,1);expect(s.inventory['streakFreeze'],1);
     expect(s.claimJourneyChest(random:ZeroRandom()),false);
-    s.recordGame('test',1,0,[],1,journeyIndex:8,gameId:journeyGames[0]);
+    s.recordGame('test',1,0,[],1,journeyIndex:8,gameId:journeyGames[8]);
     expect(s.journeyCompleted,9);expect(s.gems,69);
   });
-  test('multiple decorations are retained separately',(){
-    s.inventory['lantern']=3;expect(s.placeDecoration('lantern'),true);expect(s.placeDecoration('lantern'),true);
-    expect(s.inventory['lantern'],1);expect(s.inventory['placed_lantern'],2);
+  test('removed decorations can no longer be purchased',(){
+    expect(s.buyItem('lantern',180,coinsCurrency:true),false);
+    expect(s.buyItem('trail',30),false);
   });
 }

@@ -36,7 +36,6 @@ void main() {
     expect(state.eggStage,3);
     expect(find.byKey(const ValueKey('assets/pets/egg_silver_stage3.png')), findsOneWidget);
     await hit();
-    await hit();
     expect(state.tier,1);
     expect(find.byKey(const ValueKey('assets/pets/egg_blue_stage1.png')), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());

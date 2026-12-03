@@ -21,15 +21,15 @@ void main() {
   });
   test('egg upgrades at threshold and duplicate gives rarity gems', () {
     state.buyEgg();
-    for(var i=0;i<6;i++) { state.hitEgg(FixedRandom(0)); }
+    for(var i=0;i<eggActions[0];i++) { state.hitEgg(FixedRandom(0)); }
     expect(state.tier,1); expect(state.hits,0);
     HatchResult? result;
-    for(var i=0;i<9;i++) { result=state.hitEgg(FixedRandom(99)); }
+    for(var i=0;i<eggActions[1];i++) { result=state.hitEgg(FixedRandom(99)); }
     expect(result!.pet.rarity,'rare'); expect(state.eggs,0); expect(state.tier,0);
   });
   test('duplicates are converted once', () {
     state.buyEgg(); HatchResult? result;
-    for(var i=0;i<6;i++) { result=state.hitEgg(FixedRandom(95)); }
+    for(var i=0;i<eggActions[0];i++) { result=state.hitEgg(FixedRandom(95)); }
     expect(result!.pet.id,'shadow_cat'); expect(result.isNew,isFalse); expect(state.gems,2);
   });
   test('cracks progress monotonically for every rarity and reset only on upgrade', () async {
@@ -46,7 +46,7 @@ void main() {
       }
       expect(seen,{1,2,3});
     }
-    state.tier=0; state.hits=5;
+    state.tier=0; state.hits=eggActions[0]-1;
     expect(state.eggImage, contains('silver_stage3'));
     state.hitEgg(FixedRandom(0));
     expect(state.eggImage, contains('blue_stage1'));

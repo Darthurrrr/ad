@@ -18,12 +18,13 @@ void main(){
   testWidgets('summon screen purchases exactly one egg and opens the ritual', (tester) async {
     landscape(tester);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:state,play:(_){})));await tester.pump();
-    expect(find.byType(FeatureScene),findsOneWidget);
+    expect(find.byType(SummonScreen),findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('summon-buy')));await tester.pump();
     await tester.tap(find.byKey(const ValueKey('summon-buy')));await tester.pump();
     expect(state.gems,0);expect(state.eggs,1);
     await tester.tap(find.byKey(const ValueKey('summon-buy')));await tester.pump();
     expect(state.eggs,1);expect(state.gems,0);
+    await tester.pump(const Duration(seconds:4));
     await tester.ensureVisible(find.byKey(const ValueKey('summon-open')));await tester.pump();
     await tester.tap(find.byKey(const ValueKey('summon-open')));await tester.pump();await tester.pump(const Duration(milliseconds:400));
     expect(find.byType(EggScreen),findsOneWidget);
@@ -59,7 +60,7 @@ void main(){
   testWidgets('event navigation from home opens scene then training selection', (tester) async {
     landscape(tester);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),navigatorObservers:[homeRouteObserver],home:Home(s:state,play:(_){})));await tester.pump();
-    final entry=find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='10_festival.png');
+    final entry=find.byWidgetPredicate((w)=>w is SidebarButton && w.label=='События');
     await tester.tap(entry);await tester.pump();await tester.pump(const Duration(milliseconds:400));
     expect(find.byType(FestivalScreen),findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('festival-games')));await tester.pump();
@@ -72,9 +73,8 @@ void main(){
   testWidgets('scene artwork uses the real current egg and selected pet', (tester) async {
     landscape(tester);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:state,play:(_){})));await tester.pump();
-    expect(tester.widget<FeatureScene>(find.byType(FeatureScene)).heroAsset,state.eggImage);
-    state.tier=1;state.hits=3;state.update();await tester.pump();
-    expect(tester.widget<FeatureScene>(find.byType(FeatureScene)).heroAsset,'assets/pets/egg_blue_stage2.png');
+    expect(find.byKey(const ValueKey('banner-classic')),findsOneWidget);
+    expect(find.byKey(const ValueKey('banner-special')),findsOneWidget);
     state.activePet='cloud_fox';state.progress['cloud_fox']={'level':1,'xp':0,'stage':0};state.update();
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:FestivalScreen(state:state,play:(_){},onGames:(){},now:()=>DateTime(2026,11,4))));await tester.pump();
     expect(tester.widget<FeatureScene>(find.byType(FeatureScene)).heroAsset,'assets/pets/cloud_fox_form1.png');
