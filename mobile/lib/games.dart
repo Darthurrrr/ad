@@ -17,6 +17,8 @@ const games=[
   GameInfo('gono','✦','Страж сигнала','Торможение реакции','Коснись луны и удержись от нажатия на метеор.'),
   GameInfo('shade','◈','Найди отличающийся оттенок','Цветовое восприятие','Найди одну плитку, которая отличается тоном, насыщенностью или яркостью.'),
   GameInfo('crystal','✧','Кристальный маршрут','Зрительная память','Запомни порядок вспышек четырёх кристаллов и повтори его. Каждый этап добавляет один шаг.'),
+  GameInfo('fireflies','✺','Ловец светлячков','Быстрая реакция','Поймай светлячка до того, как он исчезнет.'),
+  GameInfo('constellations','✶','Созвездия долины','Зрительная память','Запомни созвездие и найди недостающую звезду.'),
 ];
 
 class EggScreen extends StatefulWidget {
@@ -36,7 +38,6 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
   late int shownTier;
   HatchResult? reward;
   bool busy = false, blackout = false;
-  int? pointer;
   static const colors = [Color(0xffd6dce9), Color(0xff57b8ff), Color(0xffb66bff), Color(0xffffc65d), Color(0xffb51f4a)];
 
   @override void initState() {
@@ -80,7 +81,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
     final color=colors[shownTier];
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
       Image.asset(reward == null ? 'assets/backgrounds/bg_egg_opening.webp' : 'assets/backgrounds/bg_egg_reveal.png',fit:BoxFit.cover),
-      if(widget.s.particles) SparkleField(color:reward==null ? color : const Color(0xffffe4a0),count:26),
+      if(widget.s.particles) SparkleField(color:reward==null ? color : const Color(0xffffe4a0),count:25),
       if(widget.s.particles && reward!=null && reward!.pet.rarity!='common') RareReveal(animation:revealFx),
       if(reward==null) Center(child:AspectRatio(aspectRatio:1,child:Stack(alignment:Alignment.center,children:[
         AnimatedBuilder(animation:Listenable.merge([impact,glow]),builder:(context,child) {
@@ -89,11 +90,8 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
         }),
         if(widget.s.particles) EggEmbers(animation:glow),
         if(widget.s.particles) SparkleBurst(animation:impact,color:const Color(0xffffe6aa)),
-        SlashEffectOverlay(enabled:widget.s.particles,child:Listener(
-          key:const ValueKey('ritual-egg'),
-          onPointerDown:(event){ if(pointer==null) pointer=event.pointer; },
-          onPointerUp:(event){ if(pointer==event.pointer){pointer=null;hit();} },
-          onPointerCancel:(event){ if(pointer==event.pointer) pointer=null; },
+        SlashEffectOverlay(enabled:widget.s.particles,child:StrokeInteraction(
+          key:const ValueKey('ritual-egg'),onStroke:hit,
           child:AnimatedBuilder(animation:impact,builder:(context,child) {
             final t=impact.value;
             final shake=sin(t*pi*5)*(1-t)*.06;
@@ -106,9 +104,15 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
         Expanded(child:Image.asset(reward!.pet.image())),
         Text('${reward!.pet.name} · ${rarityNames[reward!.pet.rarity]}',style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
         Text(reward!.isNew?'Питомец добавлен в коллекцию':'+${reward!.gems} кристаллов'),
-        FilledButton(onPressed:()=>Navigator.pop(context),child:const Text('Продолжить')),
+        FilledButton(onPressed:(){
+          if(widget.s.summonRemaining>0) {setState((){reward=null;shownEgg=widget.s.eggImage;shownTier=widget.s.tier;blackout=false;busy=false;});revealFx.reset();}
+          else {Navigator.pop(context);}
+        },child:Text(widget.s.summonRemaining>0?'Следующее яйцо · ${widget.s.summonRemaining}':'Продолжить')),
+        if(widget.s.summonRemaining>0) TextButton(onPressed:()=>Navigator.pop(context),child:const Text('Позже')),
+
       ])))),
       IgnorePointer(child:AnimatedOpacity(opacity:blackout?1:0,duration:const Duration(milliseconds:350),child:Container(color:Colors.black))),
+      if(reward==null && !blackout) SafeArea(child:Align(alignment:Alignment.topLeft,child:IconButton(key:const ValueKey('ritual-back'),tooltip:'Позже',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back,color:Colors.white)))),
     ]));
   }
 }
@@ -123,11 +127,11 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   int crystalLit=-1, crystalCursor=0;
   final timers=<Timer>[]; final times=<int>[]; final stopwatch=Stopwatch();
   int round=0,correct=0,errors=0,next=1,target=0,word=0,ink=0,epoch=0;
-  bool started=false,finished=false,locked=false,signal=false,responded=false,answerReady=false,showTarget=false,early=false,waiting=false;
+  bool started=false,finished=false,locked=false,signal=false,responded=false,answerReady=false,showTarget=false,early=false,waiting=false,journeyAwarded=false;
   String feedback=''; List<int> order=[]; List<bool> echoTrials=[]; int onset=0; Offset? pointer;
   int? liftedA, liftedB;
   ValueChanged<bool>? _trainingMusic;
-  int get total => switch(widget.game.id){'orbit'=>8,'echo'=>12,'wind'=>12,'schulte'=>25,'stroop'=>10,'shade'=>10,'crystal'=>6,_=>16};
+  int get total => switch(widget.game.id){'orbit'=>8,'echo'=>12,'wind'=>12,'schulte'=>25,'stroop'=>10,'shade'=>10,'crystal'=>6,'fireflies'=>10,'constellations'=>8,_=>16};
   int get windLimit => 1800-(round-1)*50;
   @override void initState(){super.initState();rng=widget.random ?? Random();crystalSequence=CrystalSequence(rng);WidgetsBinding.instance.addObserver(this);}
   @override void didChangeDependencies(){
@@ -158,6 +162,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if(round>=total){finish();return;}
     setState((){round++;locked=false;responded=false;signal=false;answerReady=false;early=false;feedback='';liftedA=null;liftedB=null;});
     switch(widget.game.id){
+      case 'fireflies': target=rng.nextInt(12);onset=stopwatch.elapsedMilliseconds;setState((){});later(1800,(){if(!locked) answer(false,missed:true);});
+      case 'constellations': target=rng.nextInt(9);order=List.generate(9,(i)=>i)..shuffle(rng);showTarget=true;onset=stopwatch.elapsedMilliseconds;setState((){});later(1500,(){setState(()=>showTarget=false);onset=stopwatch.elapsedMilliseconds;});
       case 'shade': shadePuzzle=ShadePuzzle.create(rng,round);onset=stopwatch.elapsedMilliseconds;setState((){});
       case 'crystal': crystalSequence.advance();crystalCursor=0;showCrystalStep(0);
       case 'orbit': target=rng.nextInt(5);order=List.generate(5,(i)=>i);showTarget=true;setState((){});later(1300,(){setState(()=>showTarget=false);shuffleOrbit(0);});
@@ -206,7 +212,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if(widget.game.id=='orbit') showTarget=true;
     setState(()=>feedback=ok?'Отлично!':missed?'Время вышло. Попробуй ещё раз.':'Не совсем, попробуй в следующем раунде.');later(550,nextRound);
   }
-  void finish(){cancelTimers();stopwatch.stop();_trainingMusic?.call(false);widget.state.recordGame(widget.game.title,correct,errors,times,stopwatch.elapsedMilliseconds,journeyIndex:widget.journeyIndex,gameId:widget.game.id);setState(()=>finished=true);widget.play('reward');}
+  void finish(){cancelTimers();stopwatch.stop();_trainingMusic?.call(false);final before=widget.state.journeyCompleted;widget.state.recordGame(widget.game.title,correct,errors,times,stopwatch.elapsedMilliseconds,journeyIndex:widget.journeyIndex,gameId:widget.game.id);setState((){finished=true;journeyAwarded=widget.state.journeyCompleted>before;});widget.play('reward');}
   void tapSignal(){
     if(widget.game.id=='echo'&&!signal){if(waiting&&!early&&!responded){early=true;errors++;setState(()=>feedback='Слишком рано — дождись сигнала.');}return;}
     if(responded)return;responded=true;final ok=target==1;
@@ -228,7 +234,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             Text(finished?'$accuracy%':widget.game.tag,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
             const SizedBox(height:5),
             Text(finished?'Верно: $correct · Ошибки: $errors · Средний ответ: ${times.isEmpty?'—':'${(times.reduce((a,b)=>a+b)/times.length).round()} мс'}':widget.game.description,textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
-            if(finished) const Text('Опыт игрока и питомца начислен.',textAlign:TextAlign.center),
+            if(finished) Text(journeyAwarded?'Опыт начислен · за прохождение узла +1 ♦':'Опыт игрока и питомца начислен.',textAlign:TextAlign.center),
             if(!started && widget.game.id=='echo' && widget.state.sound) Wrap(alignment:WrapAlignment.center,spacing:8,children:[TextButton(onPressed:()=>widget.play('echo_target'),child:const Text('♫ Послушать цель')),TextButton(onPressed:()=>widget.play('echo_decoy'),child:const Text('♪ Послушать помеху'))]),
             if(!started && widget.game.id=='echo' && !widget.state.sound) TextButton(onPressed:(){widget.state.sound=true;widget.state.update();setState((){});},child:const Text('Включить звук для этой игры')),
             const SizedBox(height:6),FilledButton(onPressed:widget.game.id=='echo'&&!widget.state.sound?null:begin,child:Text(finished?'Повторить':'Начать')),
@@ -241,6 +247,32 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
   Widget gameBody(BoxConstraints box){
     switch(widget.game.id){
+      case 'fireflies':
+        return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          const Text('Поймай светлячка, пока он светится'),
+          Expanded(child:Center(child:AspectRatio(aspectRatio:3,child:GridView.count(
+            crossAxisCount:6,physics:const NeverScrollableScrollPhysics(),
+            children:List.generate(12,(i)=>InkWell(
+              key:ValueKey('firefly-$i'),onTap:locked?null:()=>answer(i==target),
+              child:Center(child:AnimatedContainer(
+                duration:const Duration(milliseconds:200),width:40,height:40,alignment:Alignment.center,
+                decoration:BoxDecoration(shape:BoxShape.circle,color:i==target?const Color(0xffddc750):const Color(0x334c527d),boxShadow:i==target?const [BoxShadow(color:Color(0xccfff7ac),blurRadius:15)]:[]),
+                child:Text(i==target?'✺':'·',style:const TextStyle(color:Colors.white,fontSize:24)),
+              )),
+            )),
+          )))),
+        ]);
+      case 'constellations':
+        return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Text(showTarget?'Запомни отмеченную звезду':'Найди отмеченную звезду'),
+          Expanded(child:Center(child:AspectRatio(aspectRatio:1,child:GridView.count(
+            crossAxisCount:3,physics:const NeverScrollableScrollPhysics(),
+            children:List.generate(9,(i)=>InkWell(
+              key:ValueKey('constellation-$i'),onTap:showTarget || locked?null:()=>answer(i==target),
+              child:Center(child:Text(showTarget && i==target?'✦':'✧',style:TextStyle(fontSize:32,color:showTarget && i==target?ValleyColors.gold:Colors.white70))),
+            )),
+          )))),
+        ]);
       case 'shade':
         final puzzle=shadePuzzle!;
         return Row(mainAxisAlignment:MainAxisAlignment.center,children:[

@@ -13,7 +13,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
   @override void initState(){super.initState();name=TextEditingController(text:widget.state.name);avatar=widget.state.avatar;}
   @override void dispose(){name.dispose();super.dispose();}
   @override Widget build(BuildContext context) {
-    final choices=['assets/ui/01_avatar.png',...pets.where((p)=>widget.state.owned.contains(p.id)).map((p)=>p.image())];
+    final choices=['assets/streak/main_avatar.png',...pets.where((p)=>widget.state.owned.contains(p.id)).map((p)=>p.image())];
     return ValleyDialog(title:'Профиль',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[Container(width:64,height:64,decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:ValleyColors.gold,width:2)),child:ClipOval(child:Image.asset(avatar,fit:BoxFit.cover))),const SizedBox(width:16),const Expanded(child:Text('Выбери аватар и имя игрока',style:TextStyle(color:ValleyColors.muted)))]),
       const SizedBox(height:12),

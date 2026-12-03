@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 
 /// A small, deterministic field; it never intercepts input.
 class SparkleField extends StatefulWidget {
-  const SparkleField({super.key, this.color = const Color(0xffffd7ee), this.count = 18, this.night = false});
+  const SparkleField({super.key, this.color = const Color(0xffffd7ee), this.count = 18, this.night = false, this.bright = false});
   final Color color;
   final int count;
   final bool night;
+  final bool bright;
   @override State<SparkleField> createState() => _SparkleFieldState();
 }
 
@@ -14,16 +15,16 @@ class _SparkleFieldState extends State<SparkleField> with SingleTickerProviderSt
   late final AnimationController _motion = AnimationController(vsync: this, duration: const Duration(seconds: 32))..repeat();
   @override void dispose() { _motion.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(
-    child: CustomPaint(painter: _FieldPainter(_motion, widget.color, widget.count, widget.night), child: const SizedBox.expand()),
+    child: CustomPaint(painter: _FieldPainter(_motion, widget.color, widget.count, widget.night, widget.bright), child: const SizedBox.expand()),
   ));
 }
 
 class _FieldPainter extends CustomPainter {
-  _FieldPainter(this.motion, this.color, this.count, this.night) : super(repaint: motion);
+  _FieldPainter(this.motion, this.color, this.count, this.night, this.bright) : super(repaint: motion);
   final Animation<double> motion;
   final Color color;
   final int count;
-  final bool night;
+  final bool night,bright;
   @override void paint(Canvas canvas, Size size) {
     final random = math.Random(17);
     final paint = Paint();
@@ -33,7 +34,7 @@ class _FieldPainter extends CustomPainter {
       final t=motion.value;
       final px=(x*size.width+math.sin(t*math.pi*2+phase)*12).clamp(0.0,size.width).toDouble();
       final py=night ? (y*size.height+math.sin(t*math.pi*2+phase)*8) : ((y+t)%1)*size.height;
-      final opacity=.22+.28*(.5+.5*math.sin(t*math.pi*2+phase));
+      final opacity=(bright ? .45 : .22)+(bright ? .45 : .28)*(.5+.5*math.sin(t*math.pi*2+phase));
       paint.color=(night ? const Color(0xffffe8a4) : color).withValues(alpha:opacity);
       canvas.save(); canvas.translate(px,py); canvas.rotate(phase+t*math.pi*2);
       if (night && i%3!=0) {
@@ -48,7 +49,7 @@ class _FieldPainter extends CustomPainter {
       canvas.restore();
     }
   }
-  @override bool shouldRepaint(covariant _FieldPainter old) => old.color != color || old.count != count || old.night != night;
+  @override bool shouldRepaint(covariant _FieldPainter old) => old.color != color || old.count != count || old.night != night || old.bright != bright;
 }
 
 /// A brief radial flash/sparkle burst driven by the caller's interaction.
@@ -79,6 +80,28 @@ class _BurstPainter extends CustomPainter {
     }
   }
   @override bool shouldRepaint(covariant _BurstPainter old) => old.color!=color || old.animation!=animation;
+}
+
+/// Counts taps and deliberate reversals without swallowing gestures from its child.
+class StrokeInteraction extends StatefulWidget {
+  const StrokeInteraction({super.key,required this.child,required this.onStroke});
+  final Widget child;final VoidCallback onStroke;
+  @override State<StrokeInteraction> createState()=>_StrokeInteractionState();
+}
+class _StrokeInteractionState extends State<StrokeInteraction> {
+  int? pointer; Offset? last,direction; double segment=0; bool counted=false;
+  void down(PointerDownEvent e){if(pointer!=null)return;pointer=e.pointer;last=e.localPosition;direction=null;segment=0;counted=false;}
+  void move(PointerMoveEvent e){
+    if(pointer!=e.pointer)return;
+    final d=e.localPosition-last!;last=e.localPosition;if(d.distance<2)return;
+    if(direction!=null && segment>=18 && (d.dx*direction!.dx+d.dy*direction!.dy)/(d.distance*direction!.distance)<-.35){
+      widget.onStroke();counted=true;segment=0;direction=null;
+    }
+    direction=direction==null?d:direction!+d;segment+=d.distance;
+    if(direction!.distance<1)direction=d;
+  }
+  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if(!counted || segment>=18)widget.onStroke();pointer=null;}
+  @override Widget build(BuildContext context)=>Listener(behavior:HitTestBehavior.opaque,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:(e){if(pointer==e.pointer)pointer=null;},child:widget.child);
 }
 
 /// Draws a short-lived swipe trail without entering the gesture arena or
@@ -120,7 +143,7 @@ class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTick
     _repaint.value++;
   }
   void _point(Offset p) {
-    _points.add(_SlashPoint(p,_clock.elapsedMilliseconds,_stroke));
+    _points.add(_SlashPoint(p,_clock.elapsedMilliseconds,_stroke,_distance));
     if (_points.length>100) _points.removeAt(0);
   }
   void _burst(Offset p, int count) {
@@ -183,8 +206,8 @@ class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTick
 }
 
 class _SlashPoint {
-  const _SlashPoint(this.position,this.time,this.stroke);
-  final Offset position; final int time,stroke;
+  const _SlashPoint(this.position,this.time,this.stroke,this.length);
+  final Offset position; final int time,stroke; final double length;
 }
 class _SlashSpark {
   const _SlashSpark(this.position,this.velocity,this.time,this.life);
@@ -200,8 +223,8 @@ class _SlashPainter extends CustomPainter {
       if(a.stroke!=b.stroke) continue;
       final alpha=(1-(now-b.time)/460).clamp(0.0,1.0).toDouble();
       if(alpha<=0) continue;
-      final glow=Paint()..color=const Color(0xffc9b7ff).withValues(alpha:alpha*.65)..strokeWidth=24*alpha..strokeCap=StrokeCap.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,12);
-      final core=Paint()..color=const Color(0xfff8f6ff).withValues(alpha:alpha)..strokeWidth=6.5*alpha..strokeCap=StrokeCap.round;
+      final glow=Paint()..color=const Color(0xffc9b7ff).withValues(alpha:alpha*.65)..strokeWidth=(24+math.min(24.0,b.length*.06))*alpha..strokeCap=StrokeCap.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,12);
+      final core=Paint()..color=const Color(0xfff8f6ff).withValues(alpha:alpha)..strokeWidth=(6.5+math.min(9.0,b.length*.025))*alpha..strokeCap=StrokeCap.round;
       canvas.drawLine(a.position,b.position,glow); canvas.drawLine(a.position,b.position,core);
     }
     for(final spark in sparks) {
