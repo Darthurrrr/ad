@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 
 abstract final class ValleyColors {
@@ -55,7 +54,7 @@ class ValleyDialog extends StatelessWidget {
   @override Widget build(BuildContext context) => Dialog(
     backgroundColor:Colors.transparent, elevation:0,
     insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),
-    child:BackdropFilter(filter:ImageFilter.blur(sigmaX:4,sigmaY:4),child:LayoutBuilder(builder:(context, constraints) => ConstrainedBox(
+    child:LayoutBuilder(builder:(context, constraints) => ConstrainedBox(
       constraints:BoxConstraints(maxWidth:850,maxHeight:constraints.maxHeight),
       child:ValleyPanel(art:_artForDialog(title),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Row(children:[Expanded(child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ValleyColors.gold))),IconButton(tooltip:'Закрыть',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),
@@ -63,7 +62,7 @@ class ValleyDialog extends StatelessWidget {
         const SizedBox(height:10),
         Flexible(child:SingleChildScrollView(child:child)),
       ])),
-    ))),
+    )),
   );
 }
 
