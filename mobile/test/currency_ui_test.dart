@@ -14,8 +14,8 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),navigatorObservers:[homeRouteObserver],home:Home(s:s,play:(_){})));await tester.pump();
     await tester.tap(find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='20_shop.png'));
     await tester.pump(const Duration(milliseconds:400));
-    await tester.tap(find.text('Открыть'));await tester.pump(const Duration(milliseconds:400));
-    expect(find.text('Тестовые кристаллы'),findsOneWidget);
+    await tester.tap(find.text('Донат и обмен'));await tester.pump();
+    expect(find.text('Тестовые алмазы'),findsOneWidget);
     await tester.tap(find.text('+100 ♦'));await tester.pump();expect(s.gems,160);
     await tester.ensureVisible(find.text('Обменять'));await tester.pump();
     await tester.tap(find.text('Обменять'));await tester.pump();expect(s.gems,150);expect(s.coins,220);

@@ -35,6 +35,11 @@ const pets = [
   Pet('ember_wisp', 'Уголёк', 'Дух тёплого огня', 'rare'),
 ];
 const rarityNames = {'common':'Обычный', 'rare':'Редкий', 'epic':'Эпический', 'legendary':'Легендарный', 'mythic':'Мифический'};
+// Two transitions for the three existing forms, increasing by rarity.
+const evolutionLevels = <String, List<int>>{
+  'common':[5,10], 'rare':[10,20], 'epic':[15,25],
+  'legendary':[20,30], 'mythic':[25,50],
+};
 const duplicateGems = {'common':2, 'rare':8, 'epic':20, 'legendary':60, 'mythic':250};
 // Explicit real training sequence; no generated placeholder levels.
 const journeyGames = ['orbit','echo','wind','schulte','stroop','gono','shade','crystal','fireflies','constellations'];
@@ -270,6 +275,18 @@ class ValleyState extends ChangeNotifier {
   void grantTestCurrency({int gemsAmount=0,int coinsAmount=0}) {
     if(gemsAmount<0 || coinsAmount<0) return;
     gems+=gemsAmount;coins+=coinsAmount;update();
+  }
+  int? get nextEvolutionLevel {
+    final stage=petData(activePet)['stage'] as int? ?? 0;
+    if(stage>=pet.formCount-1) return null;
+    return evolutionLevels[pet.rarity]![stage];
+  }
+  bool evolveActivePet() {
+    final next=nextEvolutionLevel;
+    final data=petData(activePet);
+    if(next==null || (data['level'] as int? ?? 1)<next || (inventory['evolutionStone'] ?? 0)<1) return false;
+    data['stage']=(data['stage'] as int? ?? 0)+1;
+    progress[activePet]=data; inventory['evolutionStone']--; update();return true;
   }
   bool unlockNextEvolutionForTesting() {
     final data=petData(activePet);final current=data['stage'] as int? ?? 0;

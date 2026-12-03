@@ -30,7 +30,7 @@ void main(){
     final now=DateTime(2026,11,4,12);
     state.history=List.generate(3,(i)=>{'time':DateTime(2026,11,2+i).toIso8601String()});
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:FestivalScreen(state:state,play:(_){},onGames:(){openGames++;},now:()=>now)));await tester.pump();
-    expect(find.text('3 / 3'),findsOneWidget);
+    expect(find.text('Лунные искры · 3 / 3'),findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('festival-claim')));await tester.pump();
     await tester.tap(find.byKey(const ValueKey('festival-claim')));await tester.pump();
     expect(state.gems,80);expect(find.text('Награда получена'),findsOneWidget);
@@ -39,6 +39,16 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('festival-games')));await tester.pump();expect(openGames,1);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('events can be switched without leaving the screen', (tester) async {
+    landscape(tester);
+    final now=DateTime(2026,11,4,12);
+    await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:FestivalScreen(state:state,play:(_){},onGames:(){},now:()=>now)));await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('event-weekly')));await tester.pump();
+    expect(find.textContaining('Тренировки ·'),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('event-festival')));await tester.pump();
+    expect(find.textContaining('Лунные искры ·'),findsOneWidget);
+    expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('small landscape and enlarged text can scroll the scenes', (tester) async {
     landscape(tester);
