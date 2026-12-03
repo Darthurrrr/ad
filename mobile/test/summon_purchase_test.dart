@@ -15,15 +15,23 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:s,play:(_){},now:()=>DateTime(2026,1,5))));await tester.pump();
   }
-  testWidgets('three separate tabs share classic pool or select weekly event', (tester) async {
+  testWidgets('event first shows Stella, classic tabs remain distinct, without stretching', (tester) async {
     await show(tester);
-    expect(find.text('Классический'),findsOneWidget);expect(find.byKey(const ValueKey('banner-countdown')),findsNothing);
+    expect(find.text('Событие'),findsOneWidget);
+    final special=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));
+    expect((special.image as AssetImage).assetName,'assets/backgrounds/stella_banner.jpg');
+    expect(special.fit,BoxFit.contain);
+    expect(find.text('Смена пока не запланирована'),findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('banner-special'))).dy,lessThan(tester.getTopLeft(find.byKey(const ValueKey('banner-classic'))).dy));
     await tester.tap(find.byKey(const ValueKey('banner-fenrir')));await tester.pump();
     final image=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));expect((image.image as AssetImage).assetName,'assets/backgrounds/fenrir_banner.jpg');
-    await tester.tap(find.byKey(const ValueKey('banner-special')));await tester.pump();
-    expect(find.text('Событие'),findsOneWidget);expect(find.byKey(const ValueKey('banner-countdown')),findsOneWidget);
+    expect(find.byKey(const ValueKey('banner-countdown')),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('banner-classic')));await tester.pump();
+    expect((tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art'))).image as AssetImage).assetName,'assets/backgrounds/kitsune_banner.jpg');
     expect(find.byKey(const ValueKey('summon-buy')),findsNothing);expect(find.byKey(const ValueKey('summon-resources')),findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    final scroll=tester.state<ScrollableState>(find.descendant(of:find.byType(SummonScreen),matching:find.byType(Scrollable)).first);
+    expect(scroll.position.maxScrollExtent,0);
+    expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('cancel and insufficient balance do not charge', (tester) async {
     s.eggs=2;s.gems=179;await show(tester);

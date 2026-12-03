@@ -9,7 +9,7 @@ import 'model.dart';
 import 'games.dart';
 import 'effects.dart';
 import 'app_theme.dart';
-import 'ornate_ui.dart';
+import 'home_hud.dart';
 import 'profile_dialog.dart';
 import 'journey_screen.dart';
 import 'registration_screen.dart';
@@ -85,7 +85,7 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
     syncMusic();
   }
   @override void dispose(){disposed=true; _duckFallback?.cancel(); _effectDone?.cancel(); WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); music.dispose(); effect.dispose(); super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles) : (s.profileRegistered ? Home(s:s, play:play) : RegistrationScreen(state:s))));
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles) : (s.profileRegistered ? Home(s:s, play:play) : RegistrationScreen(state:s))));
 }
 
 class Home extends StatefulWidget {
@@ -241,35 +241,39 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:s,builder:(context,_) {
     final hour=DateTime.now().hour; final day=hour>=5&&hour<17;
     return Scaffold(body:Listener(onPointerDown: (_) { if (!_hidden) _scheduleIdle(); }, child:Stack(fit:StackFit.expand,children:[Image.asset('assets/backgrounds/${day?'sunlit_valley.png':'sakura_valley.jpg'}',fit:BoxFit.cover),Container(decoration:BoxDecoration(gradient:RadialGradient(radius:1.1,colors:[Colors.transparent,Colors.black.withValues(alpha:.52)]))),if(s.particles) SparkleField(count:18, night:!day),if(s.particles) const WindStreaks(),Positioned.fill(child: GestureDetector(key: const ValueKey('background'), behavior: HitTestBehavior.opaque, onTap: _showInterface)),SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
-      Positioned(top:4,left:8,right:8,child:_hud(Row(children:[Tooltip(message:'Профиль',child:GestureDetector(key:const ValueKey('profile-avatar'),onTap:()=>_profile(context),child:ProfileAvatarFrame(avatar:s.avatar,size:52))),
-        Expanded(child:GestureDetector(onTap:()=>_profile(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,overflow:TextOverflow.ellipsis,maxLines:1,style:const TextStyle(fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:5)])),Text('${s.playerXp} / ${100+s.playerLevel*25} XP',overflow:TextOverflow.ellipsis,maxLines:1,style:const TextStyle(fontSize:10,shadows:[Shadow(color:Colors.black,blurRadius:5)]))])))),
-        LevelBadge(key:const ValueKey('player-level'),level:s.playerLevel,width:min(115.0,box.maxWidth*.16)),
-        ResourceCapsule(icon:'coin_icon.png',value:s.coins,onTap:()=>open(context,'Магазин')),const SizedBox(width:4),ResourceCapsule(icon:'gem_icon.png',value:s.gems,onTap:()=>open(context,'Магазин')),for(final e in [('Почта',Icons.mail),('Календарь',Icons.calendar_month),('Настройки',Icons.settings)]) Stack(clipBehavior:Clip.none,children:[IconButton(tooltip:e.$1,onPressed:()=>open(context,e.$1),icon:Icon(e.$2)),if(e.$1=='Календарь' && s.canClaimCheckin(DateTime.now())) const Positioned(right:4,top:3,child:CircleAvatar(key:ValueKey('checkin-badge'),radius:7,backgroundColor:Colors.red,child:Text('!',style:TextStyle(color:Colors.white,fontSize:9))))])]))),
-      Positioned(left:8,top:60,bottom:65,child:_hud(SingleChildScrollView(child:Column(children:[PathButton(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>JourneyScreen(state:s,play:play)))),for(final e in [('События',Icons.auto_awesome),('Задания',Icons.assignment),('Достижения',Icons.emoji_events),('Аналитика',Icons.bar_chart)]) SidebarButton(label:e.$1,icon:e.$2,showBadge:e.$1=='Задания'?(s.dailyQuestReady(DateTime.now())||(s.gamesPlayed>=3 && !s.claimedQuests.contains('games'))||(s.lastAccuracy>=80 && !s.claimedQuests.contains('accuracy'))||(s.affection>=5 && !s.claimedQuests.contains('pet'))):e.$1=='События'?((s.festivalGames(DateTime.now())>=3 && s.festivalClaimed!=FestivalWindow(DateTime.now()).key)||s.weeklyRewardReady(DateTime.now())):false,onTap:()=>open(context,e.$1),width:min(118.0,box.maxWidth*.18))])))),
-      Positioned(right:8,top:60,width:min(170.0,box.maxWidth*.23),child:_hud(Column(children:[IconAsset('16_event_banner.png',()=>open(context,'Призыв'),width:170),Card(child:Padding(padding:const EdgeInsets.all(8),child:Text('ТВОЙ ПРОГРЕСС\n${s.gamesPlayed} игр · ${s.gamesPlayed==0?'—':'${s.lastAccuracy}%'} точность',textAlign:TextAlign.center)))]))),
-      Positioned(left:box.maxWidth*.26,right:box.maxWidth*.26,top:55,bottom:55,child:Column(children:[Expanded(child:LayoutBuilder(builder:(context, constraints) => Center(child: SlashEffectOverlay(enabled:s.particles, child:StrokeInteraction(key:const ValueKey('pet'), onStroke:_petInteraction, child:SizedBox.square(dimension:min(constraints.maxWidth, constraints.maxHeight), child:Stack(alignment:Alignment.center,children:[Positioned(bottom:0,left:20,right:20,child:Container(height:16,decoration:BoxDecoration(borderRadius:BorderRadius.circular(50),gradient:RadialGradient(colors:[Colors.black.withValues(alpha:.48),Colors.transparent])))),
+      Positioned(top:2,left:4,right:4,child:_hud(Row(children:[
+        HomeProfile(state:s,width:min(175.0,box.maxWidth*.24),onTap:()=>_profile(context)),
+        const Spacer(),
+        HomeCurrency(key:const ValueKey('coin-capsule'),value:s.coins,isGems:false,width:min(110.0,box.maxWidth*.155),onTap:()=>open(context,'Магазин')),
+        const SizedBox(width:3),HomeCurrency(key:const ValueKey('gem-capsule'),value:s.gems,isGems:true,width:min(110.0,box.maxWidth*.155),onTap:()=>open(context,'Магазин')),
+        for(final e in [('Календарь','calendar'),('Почта','mail'),('Настройки','settings')]) HomeIcon(label:e.$1,asset:e.$2,width:min(48.0,box.maxWidth*.065),onTap:()=>open(context,e.$1),badge:e.$1=='Календарь' && s.canClaimCheckin(DateTime.now())),
+      ]))),
+      Positioned(left:4,top:min(175.0,box.maxWidth*.24)*250/455+8,bottom:min(82.0,box.maxHeight*.22),child:_hud(SingleChildScrollView(child:Column(children:[
+        for(final e in [('События',Icons.auto_awesome),('Задания',Icons.assignment),('Достижения',Icons.emoji_events),('Аналитика',Icons.bar_chart)]) SidebarButton(label:e.$1,icon:e.$2,showBadge:e.$1=='Задания'?(s.dailyQuestReady(DateTime.now())||(s.gamesPlayed>=3 && !s.claimedQuests.contains('games'))||(s.lastAccuracy>=80 && !s.claimedQuests.contains('accuracy'))||(s.affection>=5 && !s.claimedQuests.contains('pet'))):e.$1=='События'?((s.festivalGames(DateTime.now())>=3 && s.festivalClaimed!=FestivalWindow(DateTime.now()).key)||s.weeklyRewardReady(DateTime.now())):false,onTap:()=>open(context,e.$1),width:min(105.0,box.maxWidth*.145)),
+      ])))),
+      Positioned(right:4,top:min(175.0,box.maxWidth*.24)*250/455+8,width:min(min(210.0,box.maxWidth*.24),max(0.0,(box.maxHeight-(min(175.0,box.maxWidth*.24)*250/455+8)-min(82.0,box.maxHeight*.22)-8)/.93)),child:_hud(LayoutBuilder(builder:(context,rightBox)=>Column(mainAxisSize:MainAxisSize.min,children:[
+        HomeSummonBanner(featured:weeklyFeaturedPet(DateTime.now()),width:rightBox.maxWidth,onTap:()=>open(context,'Призыв')),
+        const SizedBox(height:4),HomeProgress(state:s,width:rightBox.maxWidth,onTap:()=>open(context,'Аналитика')),
+      ])))),
+      Positioned(left:box.maxWidth*.22,right:box.maxWidth*.25,top:min(175.0,box.maxWidth*.24)*250/455+6,bottom:min(82.0,box.maxHeight*.22),child:Column(children:[Expanded(child:LayoutBuilder(builder:(context, constraints) => Center(child: SlashEffectOverlay(enabled:s.particles, child:StrokeInteraction(key:const ValueKey('pet'), onStroke:_petInteraction, child:SizedBox.square(dimension:min(constraints.maxWidth, constraints.maxHeight), child:Stack(alignment:Alignment.center,children:[Positioned(bottom:0,left:20,right:20,child:Container(height:16,decoration:BoxDecoration(borderRadius:BorderRadius.circular(50),gradient:RadialGradient(colors:[Colors.black.withValues(alpha:.48),Colors.transparent])))),
         if(s.particles) Positioned.fill(child:IgnorePointer(child:Container(decoration:BoxDecoration(gradient:RadialGradient(radius:.65,colors:[Color(0xffc2a4ff).withValues(alpha:.05+s.stage*.045),Colors.transparent]))))),
         if(s.particles && s.stage>0) Positioned.fill(child:EvolutionHalo(stage:s.stage)),
         Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018,child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:Image.asset(s.pet.image(s.stage),fit:BoxFit.contain,alignment:Alignment.bottomCenter)))),
         if(s.particles) Positioned.fill(child:SparkleField(key:ValueKey('pet-aura-${s.stage}'),count:7+s.stage*4,color:const Color(0xffffe3ae),night:true,bright:true)),
         if(s.particles) SparkleBurst(animation:_petPulse,color:const Color(0xffffd5ea))]))))))),_hud(Column(children:[Text(s.pet.name,style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold,color:Colors.amberAccent,shadows:[Shadow(blurRadius:8)])),Text('${rarityNames[s.pet.rarity]} дух · Ур. ${s.petData(s.activePet)['level']} · Форма ${s.stage+1}/${s.pet.formCount}',style:const TextStyle(shadows:[Shadow(blurRadius:8)]))]))])),
-      Positioned(bottom:0,left:8,right:min(128.0,box.maxWidth*.19)+12,child:_hud(Row(mainAxisAlignment:MainAxisAlignment.center,children:[for(final e in [('Коллекция','19_collection.png'),('Магазин','20_shop.png'),('Игры','21_games.png'),('Инвентарь','22_inventory.png'),('Эволюция','23_evolution.png')]) Flexible(child:IconAsset(e.$2,()=>open(context,e.$1),width:100))]))),
-      Positioned(right:8,bottom:4,child:_hud(IconAsset('24_play.png',()=>open(context,'Игры'),width:min(120.0,box.maxWidth*.17)))),
+      Positioned(bottom:0,left:4,right:min(150.0,box.maxWidth*.21)+8,height:min(82.0,box.maxHeight*.22),child:_hud(Row(crossAxisAlignment:CrossAxisAlignment.end,mainAxisAlignment:MainAxisAlignment.center,children:[for(final e in [('Коллекция','19_collection.png'),('Магазин','20_shop.png'),('Игры','21_games.png'),('Инвентарь','22_inventory.png'),('Эволюция','23_evolution.png')]) Flexible(child:IconAsset(e.$2,()=>open(context,e.$1),width:min(112.0,box.maxWidth*.145)))]))),
+      Positioned(right:4,bottom:2,child:_hud(IconAsset('24_play.png',()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>JourneyScreen(state:s,play:play))),key:const ValueKey('home-start'),width:min(150.0,box.maxWidth*.21)))),
     ]))) ])));
   });
   void _profile(BuildContext context) { play('soft_ui'); showDialog<void>(context:context,builder:(_)=>ProfileDialog(state:s)); }
 }
-class PathButton extends StatelessWidget {
-  const PathButton({super.key,required this.onTap});
-  final VoidCallback onTap;
-  @override Widget build(BuildContext context)=>Material(color:Colors.transparent,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(18),child:Ink(
-    padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
-    decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xff55277e),Color(0xff28113f)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xffe4be77),width:1.4),boxShadow:const [BoxShadow(color:Color(0x99551464),blurRadius:9)]),
-    child:const Row(mainAxisSize:MainAxisSize.min,children:[Text('✦',style:TextStyle(color:Color(0xffffd68b))),SizedBox(width:5),Text('Путь',style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold))]),
-  )));
+class IconAsset extends StatelessWidget {
+  const IconAsset(this.asset,this.onTap,{super.key,this.width=75});
+  final String asset;final VoidCallback onTap;final double width;
+  static const _home={'19_collection.png':'collection','20_shop.png':'shop','21_games.png':'games','22_inventory.png':'inventory','23_evolution.png':'evolution','24_play.png':'play'};
+  static const _labels={'19_collection.png':'Коллекция','20_shop.png':'Магазин','21_games.png':'Игры','22_inventory.png':'Инвентарь','23_evolution.png':'Эволюция','24_play.png':'Начать игру'};
+  @override Widget build(BuildContext context)=>Semantics(button:true,label:_labels[asset] ?? asset,child:GestureDetector(onTap:onTap,child:Image.asset(_home.containsKey(asset)?'assets/ui/home/${_home[asset]}.png':'assets/ui/$asset',width:width,fit:BoxFit.contain)));
 }
-
-class IconAsset extends StatelessWidget {const IconAsset(this.asset,this.onTap,{super.key,this.width=75}); final String asset;final VoidCallback onTap;final double width; @override Widget build(BuildContext context)=>InkWell(onTap:onTap,child:Image.asset('assets/ui/$asset',width:width,fit:BoxFit.contain));}
 
 // Sparkles are only active while a game card is being pressed, not on every card.
 class _GameChoiceCard extends StatefulWidget {
@@ -293,6 +297,10 @@ class _GameChoiceCardState extends State<_GameChoiceCard> {
 
 class SidebarButton extends StatelessWidget {
   const SidebarButton({super.key,required this.label,required this.icon,required this.showBadge,required this.onTap,required this.width});
-  final String label; final IconData icon; final bool showBadge; final VoidCallback onTap; final double width;
-  @override Widget build(BuildContext context)=>SizedBox(width:width,child:Stack(children:[Card(color:const Color(0xcc34204e),child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.all(5),child:Row(children:[Icon(icon,color:ValleyColors.gold,size:19),const SizedBox(width:4),Expanded(child:Text(label,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:Colors.white)))])))),if(showBadge) const Positioned(right:3,top:0,child:CircleAvatar(radius:8,backgroundColor:Colors.red,child:Text('!',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold))))]));
+  final String label;final IconData icon;final bool showBadge;final VoidCallback onTap;final double width;
+  static const _assets={'События':'events','Задания':'quests','Достижения':'achievements','Аналитика':'analytics'};
+  @override Widget build(BuildContext context)=>Semantics(button:true,label:label,child:GestureDetector(onTap:onTap,child:SizedBox(width:width,child:Stack(clipBehavior:Clip.none,children:[
+    Image.asset('assets/ui/home/${_assets[label]}.png',width:width,fit:BoxFit.contain),
+    if(showBadge) const Positioned(right:3,top:1,child:CircleAvatar(radius:8,backgroundColor:Colors.red,child:Text('!',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold)))),
+  ]))));
 }

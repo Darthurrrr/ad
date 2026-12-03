@@ -48,12 +48,8 @@ const eggChances = [55, 42, 30, 18, 0];
 const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
 const featuredPets = ['stella','kitsune','fenrir'];
 DateTime bannerWeek(DateTime now) => DateTime(now.year,now.month,now.day - now.weekday + 1);
-DateTime nextBannerChange(DateTime now) { final start=bannerWeek(now); return DateTime(start.year,start.month,start.day+7); }
-String weeklyFeaturedPet(DateTime now) {
-  final start=bannerWeek(now);
-  final weeks=DateTime.utc(start.year,start.month,start.day).difference(DateTime.utc(2026,1,5)).inDays ~/ 7;
-  return featuredPets[weeks % featuredPets.length];
-}
+// The event rotation is paused; keep saved queues for older featured pets valid.
+String weeklyFeaturedPet(DateTime now) => 'stella';
 
 class FestivalWindow {
   FestivalWindow(DateTime now)

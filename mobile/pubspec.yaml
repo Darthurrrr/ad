@@ -24,5 +24,7 @@ flutter:
     - assets/backgrounds/
     - assets/pets/
     - assets/ui/
+    - assets/ui/home/
+    - assets/ui/summon/
     - assets/streak/
     - assets/audio/
