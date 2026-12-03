@@ -15,21 +15,15 @@ void main(){
     tester.view.physicalSize=const Size(720,360);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
   }
-  testWidgets('summon screen purchases exactly one egg and opens the ritual', (tester) async {
+  testWidgets('summon asks before buying an egg and opens the ritual', (tester) async {
     landscape(tester);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:state,play:(_){})));await tester.pump();
-    expect(find.byType(SummonScreen),findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('summon-buy')));await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('summon-buy')));await tester.pump();
-    expect(state.gems,0);expect(state.eggs,1);
-    await tester.tap(find.byKey(const ValueKey('summon-buy')));await tester.pump();
-    expect(state.eggs,1);expect(state.gems,0);
-    await tester.pump(const Duration(seconds:4));
-    await tester.ensureVisible(find.byKey(const ValueKey('summon-open')));await tester.pump();
+    expect(find.byKey(const ValueKey('summon-buy')),findsNothing);
     await tester.tap(find.byKey(const ValueKey('summon-open')));await tester.pump();await tester.pump(const Duration(milliseconds:400));
-    expect(find.byType(EggScreen),findsOneWidget);
-    expect(tester.takeException(),isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
+    expect(state.gems,60);expect(state.eggs,0);expect(find.text('Пробудить духов?'),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('summon-confirm-purchase')));await tester.pump();await tester.pump(const Duration(milliseconds:400));await tester.pump(const Duration(milliseconds:400));
+    expect(state.gems,0);expect(state.eggs,1);expect(state.summonRemaining,1);expect(find.byType(EggScreen),findsOneWidget);
+    expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('festival shows cycle progress and awards once', (tester) async {
     landscape(tester);var openGames=0;
@@ -51,7 +45,7 @@ void main(){
     for(final scene in [SummonScreen(state:state,play:(_){}),FestivalScreen(state:state,play:(_){},onGames:(){},now:()=>DateTime(2026,11,20))]){
       await tester.pumpWidget(MaterialApp(theme:valleyTheme(),builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(1.3)),child:child!),home:scene));
       await tester.pump();
-      final button=scene is SummonScreen ? find.byKey(const ValueKey('summon-buy')) : find.byKey(const ValueKey('festival-games'));
+      final button=scene is SummonScreen ? find.byKey(const ValueKey('summon-open')) : find.byKey(const ValueKey('festival-games'));
       await tester.ensureVisible(button);await tester.pump();
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -74,6 +68,7 @@ void main(){
     landscape(tester);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:state,play:(_){})));await tester.pump();
     expect(find.byKey(const ValueKey('banner-classic')),findsOneWidget);
+    expect(find.byKey(const ValueKey('banner-fenrir')),findsOneWidget);
     expect(find.byKey(const ValueKey('banner-special')),findsOneWidget);
     state.activePet='cloud_fox';state.progress['cloud_fox']={'level':1,'xp':0,'stage':0};state.update();
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:FestivalScreen(state:state,play:(_){},onGames:(){},now:()=>DateTime(2026,11,4))));await tester.pump();

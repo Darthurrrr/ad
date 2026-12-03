@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lunar_valley/app_theme.dart';
 import 'package:lunar_valley/model.dart';
 import 'package:lunar_valley/profile_dialog.dart';
+import 'package:lunar_valley/ornate_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main(){
@@ -15,6 +16,7 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:Builder(builder:(context)=>Scaffold(body:TextButton(onPressed:()=>showDialog<void>(context:context,builder:(_)=>ProfileDialog(state:state)),child:const Text('Открыть'))))));
     await tester.tap(find.text('Открыть'));await tester.pump(const Duration(milliseconds:400));
+    expect(find.byType(ProfileAvatarFrame),findsWidgets);expect(find.byType(LevelBadge),findsOneWidget);
     await tester.enterText(find.byType(TextField),'Луна');
     await tester.ensureVisible(find.text('Сохранить'));await tester.pump();
     await tester.tap(find.text('Сохранить'));await tester.pump(const Duration(milliseconds:400));

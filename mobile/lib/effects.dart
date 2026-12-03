@@ -12,16 +12,23 @@ class SparkleField extends StatefulWidget {
 }
 
 class _SparkleFieldState extends State<SparkleField> with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(vsync: this, duration: const Duration(seconds: 32))..repeat();
-  @override void dispose() { _motion.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(
-    child: CustomPaint(painter: _FieldPainter(_motion, widget.color, widget.count, widget.night, widget.bright), child: const SizedBox.expand()),
+  late final AnimationController _motion;
+  final ValueNotifier<double> _frame=ValueNotifier(0);
+  @override void initState(){
+    super.initState();
+    _motion=AnimationController(vsync:this,duration:const Duration(seconds:32))
+      ..addListener(_throttle)..repeat();
+  }
+  void _throttle(){final value=(_motion.value*320).floor()/320;if(value!=_frame.value)_frame.value=value;}
+  @override void dispose(){_motion.dispose();_frame.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>IgnorePointer(child:RepaintBoundary(
+    child:CustomPaint(painter:_FieldPainter(_frame,widget.color,widget.count,widget.night,widget.bright),child:const SizedBox.expand()),
   ));
 }
 
 class _FieldPainter extends CustomPainter {
   _FieldPainter(this.motion, this.color, this.count, this.night, this.bright) : super(repaint: motion);
-  final Animation<double> motion;
+  final ValueListenable<double> motion;
   final Color color;
   final int count;
   final bool night,bright;
@@ -114,127 +121,75 @@ class SlashEffectOverlay extends StatefulWidget {
 }
 
 class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTickerProviderStateMixin {
-  final _clock = Stopwatch()..start();
-  final _repaint = ValueNotifier<int>(0);
-  final _random = math.Random();
-  final _points = <_SlashPoint>[];
-  final _sparks = <_SlashSpark>[];
-  late final AnimationController _ticker;
+  final _canvasKey=GlobalKey();
+  final _points=<Offset>[];
+  final _changed=ValueNotifier<int>(0);
+  late final AnimationController _fade;
   int? _pointer;
-  int _stroke = 0;
-  Offset? _start;
-  Offset? _last;
-  double _distance = 0;
-
-  @override void initState() {
+  double _length=0;
+  @override void initState(){
     super.initState();
-    // Runs only while a trail is visible; does not rebuild the widget tree.
-    _ticker=AnimationController.unbounded(vsync:this)..addListener(_tick);
+    _fade=AnimationController(vsync:this,duration:const Duration(milliseconds:320))
+      ..addStatusListener((status){if(status==AnimationStatus.completed){_points.clear();_changed.value++;}});
   }
-  void _tick() {
-    final now=_clock.elapsedMilliseconds;
-    _points.removeWhere((p)=>now-p.time>460);
-    _sparks.removeWhere((p)=>now-p.time>p.life);
-    _repaint.value++;
-    if (_points.isEmpty && _sparks.isEmpty) _ticker.stop();
+  Offset _position(PointerEvent e){
+    final box=_canvasKey.currentContext?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.globalToLocal(e.position) : e.localPosition;
   }
-  void _wake() {
-    if (!_ticker.isAnimating) _ticker.repeat(min:0,max:1,period:const Duration(seconds:1));
-    _repaint.value++;
+  void _down(PointerDownEvent e){
+    if(!widget.enabled || _pointer!=null)return;
+    _pointer=e.pointer;_fade.stop();_fade.value=0;_points.clear();_length=0;
+    _points.add(_position(e));_changed.value++;
   }
-  void _point(Offset p) {
-    _points.add(_SlashPoint(p,_clock.elapsedMilliseconds,_stroke,_distance));
-    if (_points.length>100) _points.removeAt(0);
+  void _move(PointerMoveEvent e){
+    if(!widget.enabled || _pointer!=e.pointer)return;
+    final p=_position(e);final d=(p-_points.last).distance;
+    if(d<2)return;
+    _length+=d;_points.add(p);if(_points.length>48)_points.removeAt(0);
+    _changed.value++;
   }
-  void _burst(Offset p, int count) {
-    for(var i=0;i<count;i++) {
-      final angle=_random.nextDouble()*math.pi*2;
-      final speed=22+_random.nextDouble()*52;
-      _sparks.add(_SlashSpark(p,Offset(math.cos(angle)*speed,math.sin(angle)*speed-18),_clock.elapsedMilliseconds,300+_random.nextInt(220)));
-    }
-    if (_sparks.length>48) _sparks.removeRange(0,_sparks.length-48);
+  void _up(PointerUpEvent e){
+    if(_pointer!=e.pointer)return;
+    _pointer=null;
+    if(_points.length<2 || _length<10){_points.clear();_changed.value++;return;}
+    _fade.forward(from:0);
   }
-  void _down(PointerDownEvent e) {
-    if (!widget.enabled || _pointer!=null) return;
-    _pointer=e.pointer; _stroke++; _start=e.localPosition; _last=e.localPosition; _distance=0;
-    _point(e.localPosition); _wake();
-  }
-  void _move(PointerMoveEvent e) {
-    if (!widget.enabled || _pointer!=e.pointer) return;
-    final distance=(e.localPosition-_last!).distance;
-    _distance+=distance;
-    if (distance>=2) {
-      _point(e.localPosition); _last=e.localPosition;
-      if (_random.nextDouble()<.3) _burst(e.localPosition,1);
-      _wake();
-    }
-  }
-  void _up(PointerUpEvent e) {
-    if (_pointer!=e.pointer) return;
-    if (widget.enabled) {
-      if (_distance<12) {
-        // A small arc on taps, instead of pretending a full-screen swipe.
-        final p=_start!;
-        _points.removeWhere((point)=>point.stroke==_stroke);
-        _point(p+const Offset(-30,16));
-        _point(p+const Offset(0,-8));
-        _point(p+const Offset(30,-16));
-      } else {
-        _point(e.localPosition);
-      }
-      _burst(e.localPosition,9); _wake();
-    }
-    _pointer=null; _start=null; _last=null;
-  }
-  void _cancel(PointerCancelEvent e) { if (_pointer==e.pointer) { _pointer=null; _start=null; _last=null; } }
-  @override void didUpdateWidget(covariant SlashEffectOverlay oldWidget) {
+  void _cancel(PointerCancelEvent e){if(_pointer==e.pointer){_pointer=null;_points.clear();_changed.value++;}}
+  @override void didUpdateWidget(covariant SlashEffectOverlay oldWidget){
     super.didUpdateWidget(oldWidget);
-    if (!widget.enabled && oldWidget.enabled) {
-      _points.clear(); _sparks.clear(); _pointer=null; _ticker.stop(); _repaint.value++;
-    }
+    if(!widget.enabled && oldWidget.enabled){_points.clear();_pointer=null;_fade.stop();_changed.value++;}
   }
-  @override void dispose() { _ticker.dispose(); _repaint.dispose(); _clock.stop(); super.dispose(); }
-  @override Widget build(BuildContext context) => Listener(
-    onPointerDown:_down, onPointerMove:_move, onPointerUp:_up, onPointerCancel:_cancel,
-    child:Stack(fit:StackFit.passthrough,children:[
-      widget.child,
-      Positioned.fill(child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
-        key:const ValueKey('slash-painter'),painter:_SlashPainter(_points,_sparks,_clock,_repaint),
+  @override void dispose(){_fade.dispose();_changed.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Listener(
+    onPointerDown:_down,onPointerMove:_move,onPointerUp:_up,onPointerCancel:_cancel,
+    child:Stack(fit:StackFit.passthrough,children:[widget.child,
+      Positioned.fill(child:IgnorePointer(child:RepaintBoundary(key:_canvasKey,child:CustomPaint(
+        key:const ValueKey('slash-painter'),painter:SlashTrailPainter(_points,_fade,_changed,()=>_length),
       )))),
     ]),
   );
 }
 
-class _SlashPoint {
-  const _SlashPoint(this.position,this.time,this.stroke,this.length);
-  final Offset position; final int time,stroke; final double length;
-}
-class _SlashSpark {
-  const _SlashSpark(this.position,this.velocity,this.time,this.life);
-  final Offset position,velocity; final int time,life;
-}
-class _SlashPainter extends CustomPainter {
-  _SlashPainter(this.points,this.sparks,this.clock,Listenable repaint):super(repaint:repaint);
-  final List<_SlashPoint> points; final List<_SlashSpark> sparks; final Stopwatch clock;
-  @override void paint(Canvas canvas,Size size) {
-    final now=clock.elapsedMilliseconds;
-    for(var i=1;i<points.length;i++) {
-      final a=points[i-1],b=points[i];
-      if(a.stroke!=b.stroke) continue;
-      final alpha=(1-(now-b.time)/460).clamp(0.0,1.0).toDouble();
-      if(alpha<=0) continue;
-      final glow=Paint()..color=const Color(0xffc9b7ff).withValues(alpha:alpha*.65)..strokeWidth=(24+math.min(24.0,b.length*.06))*alpha..strokeCap=StrokeCap.round..maskFilter=const MaskFilter.blur(BlurStyle.normal,12);
-      final core=Paint()..color=const Color(0xfff8f6ff).withValues(alpha:alpha)..strokeWidth=(6.5+math.min(9.0,b.length*.025))*alpha..strokeCap=StrokeCap.round;
-      canvas.drawLine(a.position,b.position,glow); canvas.drawLine(a.position,b.position,core);
+/// Two unblurred continuous strokes replace dozens of individually blurred
+/// segments. A tap leaves no fabricated path or checkmark.
+class SlashTrailPainter extends CustomPainter {
+  SlashTrailPainter(this.points,this.fade,Listenable changed,this.pathLength):super(repaint:Listenable.merge([fade,changed]));
+  final List<Offset> points;final Animation<double> fade;final double Function() pathLength;
+  @override void paint(Canvas canvas,Size size){
+    if(points.length<2)return;
+    final opacity=(1-fade.value).clamp(0.0,1.0).toDouble();
+    final path=Path()..moveTo(points.first.dx,points.first.dy);
+    for(var i=1;i<points.length-1;i++){
+      final p=points[i],next=points[i+1],mid=Offset((p.dx+next.dx)/2,(p.dy+next.dy)/2);
+      path.quadraticBezierTo(p.dx,p.dy,mid.dx,mid.dy);
     }
-    for(final spark in sparks) {
-      final elapsed=(now-spark.time)/1000;
-      final alpha=(1-(now-spark.time)/spark.life).clamp(0.0,1.0).toDouble();
-      final pos=spark.position+spark.velocity*elapsed+Offset(0,18*elapsed*elapsed);
-      canvas.drawCircle(pos,1+2*alpha,Paint()..color=const Color(0xffeee8ff).withValues(alpha:alpha*.85));
-    }
+    path.lineTo(points.last.dx,points.last.dy);
+    final width=5.0+math.min(7.0,pathLength()*.022);
+    final glow=Paint()..color=const Color(0xffbdabff).withValues(alpha:opacity*.25)..style=PaintingStyle.stroke..strokeWidth=width+7..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
+    final core=Paint()..color=const Color(0xfffaf7ff).withValues(alpha:opacity*.9)..style=PaintingStyle.stroke..strokeWidth=width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
+    canvas.drawPath(path,glow);canvas.drawPath(path,core);
   }
-  @override bool shouldRepaint(covariant _SlashPainter oldDelegate)=>false;
+  @override bool shouldRepaint(covariant SlashTrailPainter old)=>false;
 }
 
 /// A short, non-interactive golden flare for rare rewards.

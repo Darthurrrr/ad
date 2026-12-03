@@ -40,6 +40,7 @@ const duplicateGems = {'common':2, 'rare':8, 'epic':20, 'legendary':60, 'mythic'
 const journeyGames = ['orbit','echo','wind','schulte','stroop','gono','shade','crystal','fireflies','constellations'];
 const eggSkins = ['silver', 'blue', 'purple', 'gold', 'red'];
 const eggRarities = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+const eggPrice = 60;
 const eggActions = [5, 7, 10, 14, 19];
 const eggChances = [55, 42, 30, 18, 0];
 
@@ -279,11 +280,23 @@ class ValleyState extends ChangeNotifier {
     if(current>=pet.formCount-1) return false;
     data['stage']=current+1;progress[activePet]=data;update();return true;
   }
-  bool buyEgg() { if (gems < 60) return false; gems-=60; if (eggs==0) { tier=0; hits=0; } eggs++; update(); return true; }
+  bool buyEgg() { if (gems < eggPrice) return false; gems-=eggPrice; if (eggs==0) { tier=0; hits=0; } eggs++; update(); return true; }
+  bool canSelectSummonBatch(int count,{String featured=''}) =>
+      summonRemaining==0 && (count==1 || count==5) &&
+      (featured.isEmpty || featuredPets.contains(featured)) &&
+      !(featured.isNotEmpty && (hits>0 || tier>0));
   bool startSummonBatch(int count,{String featured=''}) {
-    if(summonRemaining>0 || (count!=1 && count!=5) || eggs<count || (featured.isNotEmpty && !featuredPets.contains(featured))) return false;
-    if(featured.isNotEmpty && (hits>0 || tier>0)) return false;
+    if(!canSelectSummonBatch(count,featured:featured) || eggs<count) return false;
     summonRemaining=count; summonFeatured=featured; update(); return true;
+  }
+  /// One atomic update after confirmation. Never charges on an invalid or
+  /// already-active batch, or when the player's balance has changed.
+  bool purchaseMissingAndStartSummon(int count,{String featured='',int? expectedMissing}) {
+    if(!canSelectSummonBatch(count,featured:featured)) return false;
+    final missing=max(0,count-eggs);final cost=missing*eggPrice;
+    if(missing==0 || (expectedMissing!=null && missing!=expectedMissing) || gems<cost) return false;
+    gems-=cost;eggs+=missing;summonRemaining=count;summonFeatured=featured;
+    update();return true;
   }
   // Returns a reward only when the current egg hatches; one invocation is one gesture.
   HatchResult? hitEgg(Random random) {

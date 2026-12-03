@@ -5,6 +5,7 @@ import 'app_theme.dart';
 import 'effects.dart';
 import 'games.dart';
 import 'model.dart';
+import 'ornate_ui.dart';
 
 /// A full-screen illustrated scene. Text and controls remain real widgets,
 /// rather than being baked into the artwork.
@@ -96,60 +97,113 @@ class _FestivalScreenState extends State<FestivalScreen> {
 }
 
 class SummonScreen extends StatefulWidget {
-  const SummonScreen({super.key,required this.state,required this.play,this.now,this.onShop});
-  final ValleyState state; final void Function(String) play; final DateTime Function()? now; final VoidCallback? onShop;
+  const SummonScreen({super.key,required this.state,required this.play,this.now});
+  final ValleyState state; final void Function(String) play; final DateTime Function()? now;
   @override State<SummonScreen> createState()=>_SummonScreenState();
 }
 class _SummonScreenState extends State<SummonScreen> {
-  bool special=false; int classicArt=0; Timer? clock;
+  // Two permanent classic illustrations share the same unbiased pool.
+  // The third selection is a separate weekly featured pool.
+  int selected=0; Timer? clock;
   ValleyState get state=>widget.state;
   DateTime get now=>widget.now?.call() ?? DateTime.now();
   @override void initState(){super.initState();clock=Timer.periodic(const Duration(seconds:30),(_){if(mounted)setState((){});});}
   @override void dispose(){clock?.cancel();super.dispose();}
   void rules()=>showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'Как пробудить яйцо',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    const Text('Выбери баннер и открой одно или пять яиц. Каждое яйцо разбивается отдельно. Если выйти, очередь и прогресс сохранятся.'),const SizedBox(height:8),
-    const Text('Классический баннер: все питомцы своей редкости равновероятны. Особый баннер: если выпала мифическая редкость, 50% занимает герой недели, остальные 50% — другие мифические духи. Общие шансы улучшения яйца одинаковы.'),
+    const Text('Кицунэ и Фенрир — два постоянных классических баннера с одинаковым пулом. В событийном баннере герой меняется каждый понедельник.'),const SizedBox(height:8),
+    const Text('Если в событии выпала мифическая редкость, вероятность героя недели — 50%, остальные 50% делятся между другими мифическими духами. Общие шансы улучшения яйца не меняются.'),const SizedBox(height:8),
+    const Text('×1 и ×5 запускают отдельные ритуалы. Недостающие яйца покупаются только после подтверждения. Очередь и выбранный герой сохраняются при выходе.'),
     for(var i=0;i<eggSkins.length;i++) Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Image.asset('assets/pets/egg_${eggSkins[i]}_stage1.png',width:38,height:38,fit:BoxFit.contain),const SizedBox(width:10),Expanded(child:Text('${rarityNames[eggRarities[i]]} · ${eggActions[i]} ударов')),Text(i==4?'Финал':'${eggChances[i]}% выше',style:const TextStyle(color:ValleyColors.gold))])),
   ])));
   void history()=>showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'История призыва',child:state.summonHistory.isEmpty?const Text('Здесь появятся последние призывы.'):Column(children:[
     for(final h in state.summonHistory) Builder(builder:(context){
-      final id=h['pet'] as String? ?? ''; final found=pets.where((p)=>p.id==id); final name=found.isEmpty?'Удалённый дух':found.first.name;
+      final id=h['pet'] as String? ?? '';final found=pets.where((p)=>p.id==id);final name=found.isEmpty?'Удалённый дух':found.first.name;
       final time=DateTime.tryParse(h['time'] as String? ?? '');
-      return ListTile(leading:found.isEmpty?const Icon(Icons.auto_awesome):Image.asset(found.first.image(),width:45,height:45,fit:BoxFit.contain),title:Text(name),subtitle:Text('${h['banner']==''?'Классический':'Особый'} · ${time==null?'':time.toString().substring(0,16)}'),trailing:Text(h['isNew']==true?'Новый':'+${h['gems']} ♦'));
+      return ListTile(leading:found.isEmpty?const Icon(Icons.auto_awesome):Image.asset(found.first.image(),width:45,height:45,fit:BoxFit.contain),title:Text(name),subtitle:Text('${h['banner']==''?'Классический':'Событие'} · ${time==null?'':time.toString().substring(0,16)}'),trailing:Text(h['isNew']==true?'Новый':'+${h['gems']} алмазов'));
     }),
   ])));
   void notify(String text)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text),backgroundColor:ValleyColors.panelTop));
-  void start(int count) {
-    if(state.summonRemaining>0) {Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EggScreen(s:state,play:widget.play)));return;}
-    if(state.eggs<count){notify('Нужно $count ${count==1?'яйцо':'яиц'}. Купи яйца за кристаллы.');return;}
-    if(!state.startSummonBatch(count,featured:special?weeklyFeaturedPet(now):'')){notify('Сначала заверши ранее начатое яйцо на классическом баннере.');return;}
-    widget.play('ui_open');Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EggScreen(s:state,play:widget.play)));
+  Future<bool> confirmPurchase(int count,int missing) async {
+    final cost=missing*eggPrice;
+    return await showDialog<bool>(context:context,builder:(dialogContext)=>AnimatedBuilder(animation:state,builder:(context,_){
+      final affordable=state.gems>=cost;
+      return ValleyDialog(title:'Пробудить духов?',child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Row(mainAxisAlignment:MainAxisAlignment.center,children:[Image.asset('assets/pets/egg_silver_stage1.png',width:76,height:76,fit:BoxFit.contain),const SizedBox(width:12),Flexible(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Для призыва ×$count не хватает яиц: $missing',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
+          const SizedBox(height:5),Row(mainAxisSize:MainAxisSize.min,children:[const Text('Стоимость: '),const DiamondIcon(size:22),Text(' $cost',style:const TextStyle(fontWeight:FontWeight.bold))]),
+          Text('В наличии: ${state.eggs} яиц · ${state.gems} алмазов',style:const TextStyle(color:ValleyColors.muted,fontSize:12)),
+        ]))]),
+        if(!affordable) const Padding(padding:EdgeInsets.all(8),child:Text('Недостаточно алмазов',style:TextStyle(color:Color(0xffffa8c0)))),
+        const SizedBox(height:10),Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:6,children:[
+          OrnateButton(key:const ValueKey('summon-cancel-purchase'),label:'Отмена',width:135,onTap:()=>Navigator.pop(dialogContext,false)),
+          OrnateButton(key:const ValueKey('summon-confirm-purchase'),label:'Купить и призвать',width:175,icon:const DiamondIcon(size:19),enabled:affordable,onTap:()=>Navigator.pop(dialogContext,true)),
+        ]),
+      ]));
+    })) ?? false;
   }
-  Widget selector(String title,String image,bool selected,VoidCallback action,Key key)=>InkWell(key:key,onTap:action,borderRadius:BorderRadius.circular(14),child:Container(height:54,decoration:BoxDecoration(borderRadius:BorderRadius.circular(14),border:Border.all(color:selected?const Color(0xffffe3a4):const Color(0xffa9a1d0),width:selected?2:1),image:DecorationImage(image:AssetImage(image),fit:BoxFit.cover,alignment:Alignment.centerRight)),child:Align(alignment:Alignment.bottomLeft,child:Container(padding:const EdgeInsets.symmetric(horizontal:5,vertical:2),decoration:BoxDecoration(color:const Color(0xdd29193f),borderRadius:BorderRadius.circular(8)),child:Text(title,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:Colors.white,fontWeight:FontWeight.bold))))));
+  Future<void> start(int count) async {
+    if(state.summonRemaining>0) {Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EggScreen(s:state,play:widget.play)));return;}
+    final featured=selected==2?weeklyFeaturedPet(now):'';
+    if(!state.canSelectSummonBatch(count,featured:featured)){notify('Сначала заверши начатое яйцо на классическом баннере.');return;}
+    var started=false;
+    if(state.eggs<count){
+      final missing=count-state.eggs;
+      final accepted=await confirmPurchase(count,missing);
+      if(!mounted || !accepted)return;
+      started=state.purchaseMissingAndStartSummon(count,featured:featured,expectedMissing:missing);
+    } else {started=state.startSummonBatch(count,featured:featured);}
+    if(!started){notify('Запас изменился. Проверь яйца и алмазы и попробуй снова.');return;}
+    widget.play('ui_open');
+    if(mounted) Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EggScreen(s:state,play:widget.play)));
+  }
+  Widget selector({required Key key,required String title,required String image,required int index})=>Semantics(button:true,selected:selected==index,label:title,child:GestureDetector(key:key,onTap:()=>setState(()=>selected=index),child:Container(
+    height:49,clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),border:Border.all(color:selected==index?const Color(0xffffd7a5):const Color(0xffa594db),width:selected==index?2:1),boxShadow:selected==index?const [BoxShadow(color:Color(0x88ee8cff),blurRadius:8)]:[]),
+    child:Stack(fit:StackFit.expand,children:[Image.asset(image,fit:BoxFit.cover,alignment:Alignment.centerRight),Container(decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xee25163f),Color(0x5525163f),Colors.transparent]))),Align(alignment:Alignment.bottomLeft,child:Padding(padding:const EdgeInsets.all(4),child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:4)]))))]),
+  )));
+  Widget resources()=>Container(key:const ValueKey('summon-resources'),padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:const Color(0xb62a184d),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xffae8fdc))),child:Row(mainAxisSize:MainAxisSize.min,children:[
+    Image.asset('assets/pets/egg_silver_stage1.png',width:25,height:25,fit:BoxFit.contain),Text(' ${state.eggs}',style:const TextStyle(fontWeight:FontWeight.bold)),
+    Container(height:22,width:1,margin:const EdgeInsets.symmetric(horizontal:8),color:const Color(0xffa88acf)),
+    const DiamondIcon(size:26),Text(' ${state.gems}',style:const TextStyle(fontWeight:FontWeight.bold)),
+  ]));
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:state,builder:(context,_){
     final featured=weeklyFeaturedPet(now);final name=pets.firstWhere((p)=>p.id==featured).name;
-    final art=special?'assets/backgrounds/${featured}_banner.jpg':'assets/backgrounds/${classicArt==0?'kitsune':'fenrir'}_banner.jpg';
+    final art='assets/backgrounds/${selected==0?'kitsune':selected==1?'fenrir':featured}_banner.jpg';
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/summon_hall.jpg',fit:BoxFit.cover),Container(color:const Color(0x55201440)),
-      if(state.particles) const SparkleField(count:14,color:Color(0xffe8dcff)),
-      SafeArea(child:LayoutBuilder(builder:(context,box)=>SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Column(children:[
-        Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,spacing:8,children:[
-          const Text('✦  Призыв',style:TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:8)])),
-          _SceneBadge('Яйца: ${state.eggs}'),_SceneAction(label:'+ яйцо · 60 ♦',keyValue:const ValueKey('summon-buy'),secondary:true,onPressed:(){if(!state.buyEgg()){widget.play('error');notify('Нужно 60 кристаллов');}else{widget.play('correct');}}),
-          _SceneBadge('♦ ${state.gems}'),if(widget.onShop!=null) _SceneAction(label:'+ ♦',secondary:true,onPressed:widget.onShop),
-          IconButton(tooltip:'Закрыть',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close,color:Colors.white))]),
-        const SizedBox(height:5),
-        SizedBox(height:math.max(165.0,math.min(250.0,box.maxHeight*.55)),child:Row(children:[
-          Expanded(child:Center(child:AspectRatio(aspectRatio:16/9,child:ClipRRect(borderRadius:BorderRadius.circular(18),child:Stack(fit:StackFit.expand,children:[Image.asset(art,fit:BoxFit.cover),Positioned(left:5,top:5,child:_SceneBadge(special?'ОСОБЫЙ · $name':'КЛАССИЧЕСКИЙ · ВСЕ ДУХИ')),if(!special) Positioned(right:4,bottom:4,child:IconButton(tooltip:'Следующая иллюстрация',onPressed:()=>setState(()=>classicArt=1-classicArt),icon:const Icon(Icons.swap_horiz,color:Colors.white)))]))))),
-          const SizedBox(width:8),SizedBox(width:math.min(150.0,box.maxWidth*.25),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            selector('КЛАССИЧЕСКИЙ','assets/backgrounds/kitsune_banner.jpg',!special,()=>setState(()=>special=false),const ValueKey('banner-classic')),const SizedBox(height:7),
-            selector('ОСОБЫЙ · $name','assets/backgrounds/${featured}_banner.jpg',special,()=>setState(()=>special=true),const ValueKey('banner-special')),
-            const SizedBox(height:4),Text('Смена через ${festivalCountdown(nextBannerChange(now).difference(now))}',textAlign:TextAlign.center,style:const TextStyle(fontSize:10,color:Colors.white,shadows:[Shadow(color:Colors.black,blurRadius:4)])),
+      Image.asset('assets/backgrounds/summon_hall.jpg',fit:BoxFit.cover),Container(color:const Color(0x44201440)),
+      if(state.particles) const SparkleField(count:10,color:Color(0xffe8dcff)),
+      SafeArea(child:LayoutBuilder(builder:(context,box){
+        final h=math.max(320.0,box.maxHeight);final w=box.maxWidth;
+        final side=math.max(100.0,math.min(150.0,w*.20));
+        final buttonWidth=math.max(82.0,math.min(145.0,(w-42)/4));
+        return SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),child:SizedBox(height:h,child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),child:Column(children:[
+          Row(crossAxisAlignment:CrossAxisAlignment.center,children:[
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('✦  Призыв',maxLines:1,style:TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:8)])),Text(selected==2?'Событие':'Классический',style:const TextStyle(color:Color(0xfff0d5ff),fontSize:11,fontWeight:FontWeight.bold))])),
+            resources(),const SizedBox(width:8),
+            Semantics(button:true,label:'Закрыть',child:GestureDetector(key:const ValueKey('summon-close'),onTap:()=>Navigator.pop(context),child:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const RadialGradient(colors:[Color(0xffa76fdb),Color(0xff342052)]),border:Border.all(color:const Color(0xffe4c3ff)),boxShadow:const [BoxShadow(color:Color(0x77bc82ef),blurRadius:6)]),child:const Icon(Icons.close,color:Colors.white,size:24)))),
+          ]),
+          const SizedBox(height:6),
+          Expanded(child:Row(children:[
+            SizedBox(width:side,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+              selector(key:const ValueKey('banner-classic'),title:'Кицунэ',image:'assets/backgrounds/kitsune_banner.jpg',index:0),const SizedBox(height:5),
+              selector(key:const ValueKey('banner-fenrir'),title:'Фенрир',image:'assets/backgrounds/fenrir_banner.jpg',index:1),const SizedBox(height:5),
+              selector(key:const ValueKey('banner-special'),title:'Событие · $name',image:'assets/backgrounds/${featured}_banner.jpg',index:2),
+            ])),
+            const SizedBox(width:10),
+            Expanded(child:Center(child:AspectRatio(aspectRatio:2.2,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0xffe8c8fa),width:2),boxShadow:const [BoxShadow(color:Color(0x88a858e5),blurRadius:10)]),clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
+              Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.fill),
+              if(selected==2) Positioned(top:5,right:5,child:Container(key:const ValueKey('banner-countdown'),padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:const Color(0xd52b1747),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xffd5b4e9))),child:Text('Смена через ${festivalCountdown(nextBannerChange(now).difference(now))}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.bold)))),
+            ]))))),
           ])),
-        ])),
-        if(state.summonRemaining>0) Text('Осталось: ${state.summonRemaining} · ${state.summonFeatured.isEmpty?'классический':pets.firstWhere((p)=>p.id==state.summonFeatured).name} (баннер закреплён)',style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold)),
-        Wrap(alignment:WrapAlignment.center,spacing:7,runSpacing:4,children:[_SceneAction(label:'История',onPressed:history,secondary:true,keyValue:const ValueKey('summon-history')),_SceneAction(label:'Правила',onPressed:rules,secondary:true,keyValue:const ValueKey('summon-rules')),_SceneAction(label:state.summonRemaining>0?'Продолжить':'Призыв ×1',onPressed:()=>start(1),keyValue:const ValueKey('summon-open')),if(state.summonRemaining==0) _SceneAction(label:'Призыв ×5',onPressed:()=>start(5),keyValue:const ValueKey('summon-five'))]),
-      ])))))),
+          if(state.summonRemaining>0) Text('Осталось ${state.summonRemaining} · ${state.summonFeatured.isEmpty?'классический':pets.firstWhere((p)=>p.id==state.summonFeatured).name} · баннер закреплён',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.bold)),
+          Row(children:[
+            OrnateButton(key:const ValueKey('summon-history'),label:'История',width:buttonWidth,height:46,onTap:history),
+            OrnateButton(key:const ValueKey('summon-rules'),label:'Правила',width:buttonWidth,height:46,onTap:rules),
+            const Spacer(),
+            OrnateButton(key:const ValueKey('summon-open'),label:state.summonRemaining>0?'Продолжить':'Призыв ×1',width:buttonWidth,height:46,icon:Image.asset('assets/pets/egg_silver_stage1.png',width:19,height:19),onTap:()=>start(1)),
+            if(state.summonRemaining==0) OrnateButton(key:const ValueKey('summon-five'),label:'Призыв ×5',width:buttonWidth,height:46,icon:Image.asset('assets/pets/egg_silver_stage1.png',width:19,height:19),onTap:()=>start(5)),
+          ]),
+        ])))));
+      })),
     ]));
   });
 }
