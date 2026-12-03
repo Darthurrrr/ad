@@ -37,7 +37,7 @@ class _FieldPainter extends CustomPainter {
     final random = math.Random(17);
     final paint = Paint();
     for (var i=0; i<count; i++) {
-      final x=random.nextDouble(); final y=random.nextDouble(); final radius=2+random.nextDouble()*3;
+      final x=random.nextDouble(); final y=random.nextDouble(); final radius=3.5+random.nextDouble()*4;
       final phase=random.nextDouble()*math.pi*2;
       final t=motion.value;
       final px=(x*size.width+math.sin(t*math.pi*2+phase)*12).clamp(0.0,size.width).toDouble();
@@ -300,4 +300,100 @@ class _EvolutionHaloPainter extends CustomPainter {
     }
   }
   @override bool shouldRepaint(covariant _EvolutionHaloPainter old)=>old.stage!=stage;
+}
+
+/// Luminous rings and faceted fragments orbit the egg without intercepting input.
+class EggOrbit extends StatelessWidget {
+  const EggOrbit({super.key,required this.animation,required this.color});
+  final Animation<double> animation;final Color color;
+  @override Widget build(BuildContext context)=>IgnorePointer(child:CustomPaint(painter:_EggOrbitPainter(animation,color),child:const SizedBox.expand()));
+}
+class _EggOrbitPainter extends CustomPainter {
+  _EggOrbitPainter(this.motion,this.color):super(repaint:motion);
+  final Animation<double> motion;final Color color;
+  @override void paint(Canvas canvas,Size size){
+    final center=Offset(size.width*.5,size.height*.56), radius=size.shortestSide*.37;
+    final t=motion.value*math.pi*2;
+    for(var j=0;j<2;j++){
+      canvas.save();canvas.translate(center.dx,center.dy);canvas.rotate((j==0?-.22:.25));
+      final rect=Rect.fromCenter(center:Offset.zero,width:radius*2.1,height:radius*(j==0 ? .70 : 1.0));
+      canvas.drawOval(rect,Paint()..color=color.withValues(alpha:.32)..style=PaintingStyle.stroke..strokeWidth=2.2);
+      canvas.restore();
+    }
+    for(var i=0;i<8;i++){
+      final a=t+i*math.pi/4;final x=center.dx+math.cos(a)*radius;final y=center.dy+math.sin(a)*radius*.44;
+      final r=4.0+(i%3)*1.8;final path=Path()..moveTo(x,y-r*1.5)..lineTo(x+r,y)..lineTo(x,y+r*1.5)..lineTo(x-r,y)..close();
+      canvas.drawPath(path,Paint()..color=Color.lerp(color,Colors.white,.5)!.withValues(alpha:.8));
+    }
+  }
+  @override bool shouldRepaint(covariant _EggOrbitPainter old)=>old.color!=color || old.motion!=motion;
+}
+
+/// Light wind and sparks strengthen with the unlocked form.
+class PetWindAura extends StatefulWidget {
+  const PetWindAura({super.key,required this.stage});final int stage;
+  @override State<PetWindAura> createState()=>_PetWindAuraState();
+}
+class _PetWindAuraState extends State<PetWindAura> with SingleTickerProviderStateMixin {
+  late final AnimationController motion=AnimationController(vsync:this,duration:const Duration(seconds:7))..repeat();
+  @override void dispose(){motion.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>IgnorePointer(child:CustomPaint(painter:_PetWindPainter(motion,widget.stage),child:const SizedBox.expand()));
+}
+class _PetWindPainter extends CustomPainter {
+  _PetWindPainter(this.motion,this.stage):super(repaint:motion);
+  final Animation<double> motion;final int stage;
+  @override void paint(Canvas canvas,Size size){
+    final t=motion.value, c=Offset(size.width*.5,size.height*.68);
+    final color=stage>1?const Color(0xffffd68d):const Color(0xffdbc3ff);
+    final p=Paint()..color=color.withValues(alpha:.25+stage*.1)..style=PaintingStyle.stroke..strokeWidth=1.6+stage*.5..strokeCap=StrokeCap.round;
+    for(var i=0;i<2+stage;i++){
+      final phase=(t+i/(2+stage))%1;final y=c.dy-size.height*.3*phase;
+      final x=c.dx-size.width*.35+phase*size.width*.7;
+      canvas.drawPath(Path()..moveTo(x-30,y)..quadraticBezierTo(x,y-14,x+35,y+1),p);
+    }
+    final spark=Paint()..color=color.withValues(alpha:.75);
+    for(var i=0;i<8+stage*4;i++){
+      final phase=(t+i/(8+stage*4))%1;final a=i*2.4+t*math.pi*2;
+      final x=c.dx+math.cos(a)*size.width*(.19+.12*phase),y=c.dy-size.height*.58*phase;
+      canvas.drawCircle(Offset(x,y),1.4+stage*.45,spark..color=color.withValues(alpha:(1-phase)*.8));
+    }
+  }
+  @override bool shouldRepaint(covariant _PetWindPainter old)=>old.stage!=stage || old.motion!=motion;
+}
+
+/// Eye glints are opt-in only for sprites with individually measured landmarks.
+class PetEyeSparkle extends StatefulWidget {
+  const PetEyeSparkle({super.key,required this.petId,required this.stage});
+  final String petId;final int stage;
+  @override State<PetEyeSparkle> createState()=>_PetEyeSparkleState();
+}
+class _PetEyeSparkleState extends State<PetEyeSparkle> with SingleTickerProviderStateMixin {
+  late final AnimationController motion=AnimationController(vsync:this,duration:const Duration(seconds:5))..repeat();
+  @override void dispose(){motion.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>IgnorePointer(child:CustomPaint(painter:_EyeSparklePainter(motion,widget.petId,widget.stage),child:const SizedBox.expand()));
+}
+class _EyeSparklePainter extends CustomPainter {
+  _EyeSparklePainter(this.motion,this.petId,this.stage):super(repaint:motion);
+  final Animation<double> motion;final String petId;final int stage;
+  static const landmarks=<String,(double,List<Offset>)>{
+    'shadow_cat-0':(472/537,[Offset(281/472,180/537),Offset(389/472,161/537)]),
+    'shadow_cat-1':(520/639,[Offset(305/520,205/639),Offset(426/520,184/639)]),
+    'shadow_cat-2':(612/703,[Offset(152/612,207/703),Offset(275/612,214/703)]),
+    'stella-0':(352/351,[Offset(221/352,85/351),Offset(289/352,65/351)]),
+  };
+  @override void paint(Canvas canvas,Size size){
+    final data=landmarks['$petId-$stage'];if(data==null)return;
+    final ratio=data.$1;final width=math.min(size.width,size.height*ratio),height=width/ratio;
+    final left=(size.width-width)/2,top=size.height-height;
+    final pulse=math.pow(math.max(0,math.sin(motion.value*math.pi*2)),8).toDouble();
+    if(pulse<.02)return;
+    final paint=Paint()..color=Colors.white.withValues(alpha:pulse*.95)..strokeWidth=1.7..strokeCap=StrokeCap.round;
+    for(final eye in data.$2){
+      final point=Offset(left+eye.dx*width,top+eye.dy*height),r=2.5+2*pulse;
+      canvas.drawCircle(point,1.5+1.5*pulse,paint);
+      canvas.drawLine(point+Offset(-r,0),point+Offset(r,0),paint);
+      canvas.drawLine(point+Offset(0,-r),point+Offset(0,r),paint);
+    }
+  }
+  @override bool shouldRepaint(covariant _EyeSparklePainter old)=>old.petId!=petId || old.stage!=stage || old.motion!=motion;
 }

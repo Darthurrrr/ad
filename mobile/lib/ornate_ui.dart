@@ -25,7 +25,7 @@ class OrnateButton extends StatelessWidget {
   final String label;final VoidCallback? onTap;final Widget? icon;final double width,height;final bool enabled;
   @override Widget build(BuildContext context)=>Semantics(button:true,enabled:enabled && onTap!=null,label:label,child:GestureDetector(
     behavior:HitTestBehavior.opaque,onTap:enabled?onTap:null,child:Opacity(opacity:enabled?1:.48,child:SizedBox(width:width,height:height,child:Stack(alignment:Alignment.center,children:[
-      Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(14),gradient:const LinearGradient(colors:[Color(0xff624183),Color(0xff36204f)]),border:Border.all(color:const Color(0xffc4a7de))))),
+      Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(14),color:const Color(0xff553b70)))),
       Padding(padding:const EdgeInsets.symmetric(horizontal:15),child:Row(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[if(icon!=null) ...[icon!,const SizedBox(width:4)],Flexible(child:Text(label,softWrap:false,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:13,shadows:[Shadow(color:Colors.black,blurRadius:4)])))])),
     ]))),
   ));
