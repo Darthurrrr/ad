@@ -7,6 +7,9 @@ import 'games.dart';
 import 'model.dart';
 import 'ornate_ui.dart';
 
+/// Landscape banner area: 2:1. Artwork always scales without cropping or stretching.
+const summonBannerAspectRatio = 2.0;
+
 /// A full-screen illustrated scene. Text and controls remain real widgets,
 /// rather than being baked into the artwork.
 class FeatureScene extends StatelessWidget {
@@ -178,10 +181,22 @@ class _SummonScreenState extends State<SummonScreen> {
     widget.play('ui_open');
     if(mounted) Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>EggScreen(s:state,play:widget.play)));
   }
-  Widget selector({required Key key,required String title,required String? image,required int index})=>Semantics(button:true,selected:selected==index,label:title,child:GestureDetector(key:key,onTap:()=>setState(()=>selected=index),child:AspectRatio(aspectRatio:2.7,child:Container(
-    clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:LinearGradient(colors:selected==index?[const Color(0xff76559a),const Color(0xff37204e)]:[const Color(0xff503566),const Color(0xff251638)])),
-    child:Stack(fit:StackFit.expand,children:[if(image!=null) Align(alignment:Alignment.centerRight,child:FractionallySizedBox(widthFactor:.5,heightFactor:1,child:Image.asset(image,fit:BoxFit.contain))),Align(alignment:Alignment.centerLeft,child:Padding(padding:const EdgeInsets.only(left:10),child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:4)]))))]),
-  ))));
+  Widget selector({required Key key,required String title,required String? image,required int index}) {
+    final event=index==2,active=selected==index;
+    final colors=event
+      ? (active ? [const Color(0xff347ac4),const Color(0xff83dbef),const Color(0xff265893)] : [const Color(0xff244c83),const Color(0xff5caacb),const Color(0xff1b365f)])
+      : (active ? [const Color(0xff50316e),const Color(0xffaa7dcc),const Color(0xff392251)] : [const Color(0xff342044),const Color(0xff79558f),const Color(0xff261535)]);
+    return Semantics(button:true,selected:active,label:title,child:GestureDetector(key:key,onTap:()=>setState(()=>selected=index),child:AspectRatio(aspectRatio:2.7,child:Container(
+      key:ValueKey('banner-selector-style-$index'),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:colors)),
+      child:Stack(fit:StackFit.expand,children:[
+        if(image!=null) Align(alignment:Alignment.centerRight,child:FractionallySizedBox(widthFactor:.5,heightFactor:1,child:Image.asset(image,fit:BoxFit.contain))),
+        Positioned(top:3,left:8,child:Text('✦',key:ValueKey('selector-star-$index-1'),style:TextStyle(color:Colors.white.withValues(alpha:.7),fontSize:7,height:1))),
+        Positioned(top:4,right:35,child:Text('✦',style:TextStyle(color:Colors.white.withValues(alpha:.8),fontSize:9,height:1))),
+        Positioned(bottom:3,right:8,child:Text('✦',style:TextStyle(color:Colors.white.withValues(alpha:.65),fontSize:7,height:1))),
+        Align(alignment:Alignment.centerLeft,child:Padding(padding:const EdgeInsets.only(left:10,right:35),child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:4)])))),
+      ]),
+    ))));
+  }
   Widget resources()=>Container(key:const ValueKey('summon-resources'),padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),decoration:BoxDecoration(color:const Color(0xb62a184d),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xffae8fdc))),child:Row(mainAxisSize:MainAxisSize.min,children:[
     Image.asset('assets/ui/summon/egg.png',width:19,height:23,fit:BoxFit.contain),Text(' ${state.eggs}',style:const TextStyle(fontWeight:FontWeight.bold,fontSize:12)),
     Container(height:18,width:1,margin:const EdgeInsets.symmetric(horizontal:6),color:const Color(0xffa88acf)),
@@ -190,7 +205,7 @@ class _SummonScreenState extends State<SummonScreen> {
   Widget artButton({required Key key,required String art,required String label,required VoidCallback onTap})=>Semantics(button:true,label:label,child:GestureDetector(key:key,behavior:HitTestBehavior.opaque,onTap:onTap,child:Image.asset('assets/ui/summon/$art.png',height:48,fit:BoxFit.contain)));
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:state,builder:(context,_){
     final available=state.eventAvailable(now);
-    final art='assets/backgrounds/${selected==0?'kitsune':selected==1?'fenrir':'stella'}_banner.jpg';
+    final art='assets/backgrounds/${selected==0?'kitsune':selected==1?'fenrir':'stella'}_banner.png';
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
       const ColoredBox(color:Color(0xff1d1233)),Image.asset('assets/backgrounds/summon_hall.jpg',fit:BoxFit.cover),Container(color:const Color(0x33201440)),
       if(state.particles) const SparkleField(count:10,color:Color(0xffe8dcff)),
@@ -200,13 +215,13 @@ class _SummonScreenState extends State<SummonScreen> {
         return SingleChildScrollView(physics:const ClampingScrollPhysics(),child:SizedBox(height:h,child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),child:Stack(children:[
           Positioned.fill(bottom:52,child:Row(children:[
             SizedBox(width:side,child:Padding(padding:const EdgeInsets.only(top:42),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-              selector(key:const ValueKey('banner-special'),title:available?'Событие · Стелла':'Ожидается событие',image:available?'assets/pets/stella_form1.png':null,index:2),const SizedBox(height:3),
+              selector(key:const ValueKey('banner-special'),title:available?'Стелла':'Ожидание',image:available?'assets/pets/stella_form1.png':null,index:2),const SizedBox(height:3),
               selector(key:const ValueKey('banner-classic'),title:'Кицунэ',image:'assets/pets/kitsune_form1.png',index:0),const SizedBox(height:3),
               selector(key:const ValueKey('banner-fenrir'),title:'Фенрир',image:'assets/pets/fenrir_form1.png',index:1),
             ]))),
             const SizedBox(width:8),
-            Expanded(child:Center(child:AspectRatio(aspectRatio:16/9,child:Stack(fit:StackFit.expand,children:[
-              if(selected!=2 || available) ClipRRect(borderRadius:BorderRadius.circular(6),child:Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.contain))
+            Expanded(child:Center(child:AspectRatio(aspectRatio:summonBannerAspectRatio,child:Stack(fit:StackFit.expand,children:[
+              if(selected!=2 || available) Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.contain)
               else Container(key:const ValueKey('event-empty'),decoration:BoxDecoration(color:const Color(0xdd28183e),borderRadius:BorderRadius.circular(16)),child:const Center(child:Text('НОВЫЙ ГЕРОЙ ГОТОВИТСЯ',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)))),
               if(selected==2 && available) Positioned(left:7,bottom:5,child:Text('Смена через ${festivalCountdown(state.eventDeadline!.difference(now.toUtc()))} · 06:00 МСК',key:const ValueKey('banner-countdown'),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:5),Shadow(color:Colors.black,blurRadius:3)]))),
             ])))),
