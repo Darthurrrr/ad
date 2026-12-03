@@ -43,6 +43,11 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
     final name={'streakFreeze':'заморозка серии','xp15':'ускоритель опыта ×1,5','xp2':'ускоритель опыта ×2','xp3':'ускоритель опыта ×3'}[widget.state.inventory['lastChestReward']] ?? 'предмет';
     showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'Сундук путешественника',child:Column(mainAxisSize:MainAxisSize.min,children:[const Text('🥚',style:TextStyle(fontSize:48)),Text('Серебряное яйцо и $name добавлены в запас!',textAlign:TextAlign.center)])));
   }
+  void claimMilestone(int milestone){
+    if(!widget.state.claimJourneyMilestone(milestone))return;
+    widget.play('reward');
+    showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'Сундук · уровень $milestone',child:const Column(mainAxisSize:MainAxisSize.min,children:[Text('✦  НАГРАДА ПУТЕШЕСТВЕННИКА  ✦',style:TextStyle(color:ValleyColors.gold,fontWeight:FontWeight.bold)),SizedBox(height:10),Text('Серебряное яйцо · 150 монет · камень эволюции',textAlign:TextAlign.center,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))])));
+  }
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_)=>Scaffold(body:Stack(fit:StackFit.expand,children:[
     Image.asset('assets/backgrounds/path_islands.jpg',fit:BoxFit.cover),
     Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[const Color(0x66200e42),Colors.transparent,const Color(0x55200e42)]))),
@@ -62,6 +67,10 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
     return Stack(children:[
       Positioned.fill(child:CustomPaint(painter:_RoutePainter(positions))),
       for(var i=0;i<4;i++) Positioned(left:(size.width*positions[i].dx-nodeSize/2).clamp(0.0,size.width-nodeSize).toDouble(),top:(size.height*positions[i].dy-nodeSize/2).clamp(0.0,size.height-nodeSize).toDouble(),width:nodeSize,height:nodeSize,child:_node(area*4+i)),
+      for(var i=0;i<4;i++) if(widget.state.canClaimJourneyMilestone(area*4+i+1)) Positioned(
+        left:(size.width*positions[i].dx+nodeSize*.28).clamp(0.0,size.width-48).toDouble(),
+        top:(size.height*positions[i].dy-nodeSize*.9).clamp(0.0,size.height-48).toDouble(),
+        child:Material(color:const Color(0xee56336e),shape:const CircleBorder(),child:IconButton(key:ValueKey('journey-chest-${area*4+i+1}'),tooltip:'Награда за уровень ${area*4+i+1}',onPressed:()=>claimMilestone(area*4+i+1),icon:const Text('🎁',style:TextStyle(fontSize:23))))),
       if(area==1 && widget.state.journeyCompleted>=5) Positioned(left:size.width*.49-28,top:size.height*.24,child:Tooltip(message:widget.state.journeyChestClaimed?'Сундук открыт':'Получить награду',child:Material(color:const Color(0xcc382253),shape:const CircleBorder(),child:IconButton(key:const ValueKey('journey-chest'),onPressed:widget.state.journeyChestClaimed?null:claimChest,icon:Text(widget.state.journeyChestClaimed?'✓':'🎁',style:const TextStyle(fontSize:25)),tooltip:widget.state.journeyChestClaimed?'Сундук открыт':'Открыть сундук')))),
     ]);
   }

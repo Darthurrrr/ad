@@ -89,6 +89,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
           return Transform.scale(scale:pulse,child:Container(decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[color.withValues(alpha:.36),color.withValues(alpha:.12),Colors.transparent]))));
         }),
         if(widget.s.particles) EggEmbers(animation:glow),
+        if(widget.s.particles) EggOrbit(animation:glow,color:color),
         if(widget.s.particles) SparkleBurst(animation:impact,color:const Color(0xffffe6aa)),
         SlashEffectOverlay(enabled:widget.s.particles,child:StrokeInteraction(
           key:const ValueKey('ritual-egg'),onStroke:hit,
@@ -103,19 +104,16 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
         key:const ValueKey('hatch-continue'),behavior:HitTestBehavior.opaque,onTap:(){
           if(widget.s.summonRemaining>0) {setState((){reward=null;shownEgg=widget.s.eggImage;shownTier=widget.s.tier;blackout=false;busy=false;});revealFx.reset();}
           else {Navigator.pop(context);}
-        },child:SafeArea(child:Padding(padding:const EdgeInsets.all(14),child:Row(children:[
-          Expanded(flex:6,child:Image.asset(reward!.pet.image(),fit:BoxFit.contain,height:double.infinity)),
-          Expanded(flex:5,child:Center(child:Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(
-            gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xf040285c),Color(0xf01d1236)]),
-            borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xffe3c591),width:2),boxShadow:const [BoxShadow(color:Colors.black54,blurRadius:18)]),
-            child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(reward!.isNew?'НОВЫЙ ПИТОМЕЦ':'ДУБЛИКАТ',style:const TextStyle(fontSize:12,color:Color(0xffffd898),fontWeight:FontWeight.w900)),
-              const SizedBox(height:5),Text(reward!.pet.name,style:const TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:Colors.white)),
-              const SizedBox(height:6),Text('★' * (eggRarities.indexOf(reward!.pet.rarity)+1),key:const ValueKey('hatch-stars'),style:const TextStyle(fontSize:20,color:Color(0xffffd37e),letterSpacing:2)),
-              Text(rarityNames[reward!.pet.rarity]!,style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.bold)),
-              const SizedBox(height:7),Text(reward!.isNew?'Добавлен в коллекцию':'+${reward!.gems} алмазов за дубликат',style:const TextStyle(color:Color(0xffeadff4))),
-              const SizedBox(height:10),Text(widget.s.summonRemaining>0?'Коснись экрана · осталось ${widget.s.summonRemaining}':'Коснись экрана, чтобы продолжить',style:const TextStyle(color:Color(0xffd1bde2),fontSize:11)),
-            ])))),
+        },child:SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(fit:StackFit.expand,children:[
+          Center(child:Image.asset(reward!.pet.image(),key:const ValueKey('reward-pet'),height:box.maxHeight*.95,fit:BoxFit.contain)),
+          Positioned(left:box.maxWidth*.035,bottom:box.maxHeight*.19,width:box.maxWidth*.30,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+            Text(reward!.isNew?'НОВЫЙ ПИТОМЕЦ':'ДУБЛИКАТ',style:const TextStyle(fontSize:11,color:Color(0xffffd898),fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:8)])),
+            const SizedBox(height:4),Text(reward!.pet.name,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:Colors.white,shadows:[Shadow(color:Colors.black,blurRadius:9),Shadow(color:Colors.black,blurRadius:4)])),
+            Text('★' * (eggRarities.indexOf(reward!.pet.rarity)+1),key:const ValueKey('hatch-stars'),style:const TextStyle(fontSize:20,color:Color(0xffffd37e),letterSpacing:2,shadows:[Shadow(color:Colors.black,blurRadius:6)])),
+            Text(rarityNames[reward!.pet.rarity]!,style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:8)])),
+            Text(reward!.isNew?'В коллекции':'+${reward!.gems} алмазов',style:const TextStyle(color:Colors.white,fontSize:11,shadows:[Shadow(color:Colors.black,blurRadius:8)])),
+          ])),
+          Positioned(bottom:5,left:0,right:0,child:Text(widget.s.summonRemaining>0?'Коснись экрана · осталось ${widget.s.summonRemaining}':'Коснись экрана, чтобы продолжить',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:11,shadows:[Shadow(color:Colors.black,blurRadius:6)]))),
         ]))))),
       IgnorePointer(child:AnimatedOpacity(opacity:blackout?1:0,duration:const Duration(milliseconds:350),child:Container(color:Colors.black))),
       if(reward==null && !blackout) SafeArea(child:Align(alignment:Alignment.topLeft,child:IconButton(key:const ValueKey('ritual-back'),tooltip:'Позже',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back,color:Colors.white)))),

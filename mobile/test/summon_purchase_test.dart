@@ -21,7 +21,7 @@ void main(){
     final special=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));
     expect((special.image as AssetImage).assetName,'assets/backgrounds/stella_banner.jpg');
     expect(special.fit,BoxFit.contain);
-    expect(find.text('Смена пока не запланирована'),findsOneWidget);
+    expect(find.byKey(const ValueKey('banner-countdown')),findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const ValueKey('banner-special'))).dy,lessThan(tester.getTopLeft(find.byKey(const ValueKey('banner-classic'))).dy));
     await tester.tap(find.byKey(const ValueKey('banner-fenrir')));await tester.pump();
     final image=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));expect((image.image as AssetImage).assetName,'assets/backgrounds/fenrir_banner.jpg');
@@ -32,6 +32,19 @@ void main(){
     final scroll=tester.state<ScrollableState>(find.descendant(of:find.byType(SummonScreen),matching:find.byType(Scrollable)).first);
     expect(scroll.position.maxScrollExtent,0);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('event expiry leaves an empty slot and does not charge', (tester) async {
+    tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    var time=DateTime.utc(2026,12,3,12);s.gems=300;
+    await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:s,play:(_){},now:()=>time)));await tester.pump();
+    expect(find.byKey(const ValueKey('summon-banner-art')),findsOneWidget);
+    time=DateTime.utc(2026,12,6,3);await tester.pump(const Duration(seconds:15));
+    expect(find.byKey(const ValueKey('event-empty')),findsOneWidget);expect(find.byKey(const ValueKey('summon-banner-art')),findsNothing);
+    await tester.tap(find.byKey(const ValueKey('summon-open')));await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    expect(s.gems,300);expect(s.eggs,0);expect(s.summonRemaining,0);
+    expect(find.textContaining('Событие завершилось'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('cancel and insufficient balance do not charge', (tester) async {
     s.eggs=2;s.gems=179;await show(tester);

@@ -53,8 +53,15 @@ const eggChances = [55, 42, 30, 18, 0];
 const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
 const featuredPets = ['stella','kitsune','fenrir'];
 DateTime bannerWeek(DateTime now) => DateTime(now.year,now.month,now.day - now.weekday + 1);
-// The event rotation is paused; keep saved queues for older featured pets valid.
-String weeklyFeaturedPet(DateTime now) => 'stella';
+// Moscow is UTC+3, independent of the device's local time zone.
+DateTime nextMoscowBannerChange(DateTime now) {
+  final utc=now.toUtc();final moscow=utc.add(const Duration(hours:3));
+  final days=(DateTime.sunday-moscow.weekday)%7;
+  var change=DateTime.utc(moscow.year,moscow.month,moscow.day+days,3);
+  if(!change.isAfter(utc)) change=change.add(const Duration(days:7));
+  return change;
+}
+
 
 class FestivalWindow {
   FestivalWindow(DateTime now)
@@ -96,6 +103,19 @@ class ValleyState extends ChangeNotifier {
   int summonRemaining=0;
   String summonFeatured='';
   List<dynamic> summonHistory=[];
+  int classicHatches=0, eventHatches=0;
+  String eventBannerUntil='';
+  int journeyRewardBaseline=0;
+  List<int> journeyRewardsClaimed=[];
+  void ensureEventBannerDeadline(DateTime now) {
+    if(DateTime.tryParse(eventBannerUntil)!=null) return;
+    eventBannerUntil=nextMoscowBannerChange(now).toIso8601String();update();
+  }
+  bool eventAvailable(DateTime now) {
+    final deadline=DateTime.tryParse(eventBannerUntil);
+    return deadline!=null && now.toUtc().isBefore(deadline.toUtc());
+  }
+  DateTime? get eventDeadline=>DateTime.tryParse(eventBannerUntil)?.toUtc();
   bool profileRegistered = false;
   int journeyCompleted = 0;
   bool journeyChestClaimed = false;
@@ -170,6 +190,11 @@ class ValleyState extends ChangeNotifier {
       profileRegistered=m['profileRegistered']??true;
       journeyCompleted=((m['journeyCompleted'] as int?)??0).clamp(0,1000000).toInt();
       journeyChestClaimed=m['journeyChestClaimed']??false;
+      journeyRewardBaseline=((m['journeyRewardBaseline'] as int?) ?? (journeyCompleted~/5)*5).clamp(0,1000000).toInt();
+      journeyRewardsClaimed=List<int>.from(m['journeyRewardsClaimed']??[]);
+      classicHatches=((m['classicHatches'] as int?)??0).clamp(0,1000000000).toInt();
+      eventHatches=((m['eventHatches'] as int?)??0).clamp(0,1000000000).toInt();
+      eventBannerUntil=m['eventBannerUntil'] as String? ?? '';
       loginStreak=m['loginStreak']??0;lastLoginDay=m['lastLoginDay']??'';boostMultiplier=(m['boostMultiplier'] as num?)?.toDouble()??1;boostExpires=m['boostExpires']??'';
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
       tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
@@ -199,7 +224,7 @@ class ValleyState extends ChangeNotifier {
         if(held+placed>0) { if(id=='lantern') {coins+=(held+placed)*180;} else {gems+=(held+placed)*30;} decorationRefund=true; }
       }
       claimedQuests=List<String>.from(m['claimedQuests']??[]); history=List<dynamic>.from(m['history']??[]); festivalClaimed=m['festivalClaimed']??'';
-      if(oldOwned.any(removedPetCompensation.containsKey) || decorationRefund) update();
+      if(oldOwned.any(removedPetCompensation.containsKey) || decorationRefund || !m.containsKey('journeyRewardBaseline')) update();
     } catch (_) { // A corrupt local save should not prevent the app from opening.
       prefs.remove(key);
     }
@@ -210,7 +235,7 @@ class ValleyState extends ChangeNotifier {
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
-      'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,
+      'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
       'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
@@ -220,7 +245,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}
@@ -317,7 +342,11 @@ class ValleyState extends ChangeNotifier {
     hits++;
     if (hits < eggActions[tier]) { update(); return null; }
     if (tier < 4 && random.nextInt(100) < eggChances[tier]) { tier++; hits=0; update(); return null; }
-    final rarity=eggRarities[tier];
+    final isEvent=summonRemaining>0 && summonFeatured.isNotEmpty;
+    final count=(isEvent?eventHatches:classicHatches)+1;
+    final minimumTier=count%50==0?3:count%10==0?2:0;
+    final rarity=eggRarities[max(tier,minimumTier)];
+    if(isEvent){eventHatches=count;}else{classicHatches=count;}
     final candidates=pets.where((p)=>p.rarity==rarity && p.summonable).toList();
     Pet reward;
     if(rarity=='mythic' && summonRemaining>0 && summonFeatured.isNotEmpty) {
@@ -337,6 +366,14 @@ class ValleyState extends ChangeNotifier {
   bool claimJourneyChest({Random? random}) {
     if(journeyCompleted<5 || journeyChestClaimed) return false;
     journeyChestClaimed=true; eggs++; final extras=['streakFreeze','xp15','xp2','xp3']; final item=extras[(random ?? Random()).nextInt(extras.length)]; inventory[item]=(inventory[item] as int? ?? 0)+1; inventory['lastChestReward']=item; update(); return true;
+  }
+  bool canClaimJourneyMilestone(int milestone) => milestone>5 && milestone%5==0 &&
+      milestone<=journeyCompleted && milestone>journeyRewardBaseline && !journeyRewardsClaimed.contains(milestone);
+  bool claimJourneyMilestone(int milestone) {
+    if(!canClaimJourneyMilestone(milestone)) return false;
+    journeyRewardsClaimed.add(milestone);eggs++;coins+=150;
+    inventory['evolutionStone']=(inventory['evolutionStone'] as int? ?? 0)+1;
+    update();return true;
   }
   // Only the currently available journey node can award its crystal.
   bool _completeJourneyLevel(int index, String gameId) {

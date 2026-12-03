@@ -17,8 +17,10 @@ void main(){
     var s=ValleyState(prefs)..load();expect(s.owned,['shadow_cat']);expect(s.activePet,'shadow_cat');expect(s.gems,115);expect(s.coins,300);expect(s.progress.containsKey('leaf_spirit'),false);expect(s.avatar,'assets/streak/main_avatar.png');
     await Future<void>.delayed(Duration.zero);s=ValleyState(prefs)..load();expect(s.gems,115);expect(s.coins,300);
   });
-  test('paused event remains Stella across weeks',(){
-    for(final day in [DateTime(2026,1,5),DateTime(2026,1,12),DateTime(2026,1,19),DateTime(2026,11,29)]){expect(weeklyFeaturedPet(day),'stella');}
+  test('banner changes Sunday 06:00 Moscow independent of device zone',(){
+    expect(nextMoscowBannerChange(DateTime.utc(2026,12,3,12)),DateTime.utc(2026,12,6,3));
+    expect(nextMoscowBannerChange(DateTime.utc(2026,12,6,2,59)),DateTime.utc(2026,12,6,3));
+    expect(nextMoscowBannerChange(DateTime.utc(2026,12,6,3)),DateTime.utc(2026,12,13,3));
   });
   test('five separate eggs persist with the originally selected banner',() async {
     final prefs=await SharedPreferences.getInstance();var s=ValleyState(prefs)..eggs=5;
