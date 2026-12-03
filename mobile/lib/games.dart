@@ -56,7 +56,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
     impact.forward(from:0);
     final previousTier = widget.s.tier;
     final result = widget.s.hitEgg(random);
-    widget.play(result != null ? 'egg_hatch' : widget.s.tier != previousTier ? 'egg_upgrade' : 'egg_tap_tier$previousTier');
+    widget.play(result != null ? 'egg_hatch' : widget.s.tier != previousTier ? 'egg_crack_upgrade' : 'egg_tap_tier$previousTier');
     if (result == null) {
       setState(() { shownEgg=widget.s.eggImage; shownTier=widget.s.tier; });
       await Future<void>.delayed(const Duration(milliseconds:220));
@@ -105,7 +105,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
           if(widget.s.summonRemaining>0) {setState((){reward=null;shownEgg=widget.s.eggImage;shownTier=widget.s.tier;blackout=false;busy=false;});revealFx.reset();}
           else {Navigator.pop(context);}
         },child:SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(fit:StackFit.expand,children:[
-          Center(child:Image.asset(reward!.pet.image(),key:const ValueKey('reward-pet'),height:box.maxHeight*.95,fit:BoxFit.contain)),
+          Center(child:SizedBox.square(dimension:min(box.maxWidth*.56,box.maxHeight*.82),child:Image.asset('assets/pets/reward/${reward!.pet.id}.png',key:const ValueKey('reward-pet'),fit:BoxFit.contain))),
           Positioned(left:box.maxWidth*.035,bottom:box.maxHeight*.19,width:box.maxWidth*.30,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
             Text(reward!.isNew?'НОВЫЙ ПИТОМЕЦ':'ДУБЛИКАТ',style:const TextStyle(fontSize:11,color:Color(0xffffd898),fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:8)])),
             const SizedBox(height:4),Text(reward!.pet.name,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:Colors.white,shadows:[Shadow(color:Colors.black,blurRadius:9),Shadow(color:Colors.black,blurRadius:4)])),

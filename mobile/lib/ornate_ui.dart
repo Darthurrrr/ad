@@ -1,23 +1,18 @@
 import 'package:flutter/material.dart';
 
-/// Decorative assets contain no player-specific text; values are real widgets.
+/// The avatar is shown without the decorative ornamental frame.
 class ProfileAvatarFrame extends StatelessWidget {
   const ProfileAvatarFrame({super.key, required this.avatar, this.size=60});
   final String avatar;
   final double size;
-  @override Widget build(BuildContext context)=>SizedBox.square(dimension:size,child:Stack(alignment:Alignment.center,children:[
-    ClipOval(child:Image.asset(avatar,width:size*.61,height:size*.61,fit:BoxFit.cover)),
-    IgnorePointer(child:Image.asset('assets/ui/profile_frame_art.png',width:size,height:size,fit:BoxFit.contain)),
-  ]));
+  @override Widget build(BuildContext context)=>SizedBox.square(dimension:size,child:ClipOval(child:Image.asset(avatar,fit:BoxFit.cover)));
 }
 
+/// Player level stays live, but no ornamental plaque is drawn around it.
 class LevelBadge extends StatelessWidget {
   const LevelBadge({super.key,required this.level,this.width=130});
   final int level;final double width;
-  @override Widget build(BuildContext context)=>SizedBox(width:width,height:width*.36,child:Stack(alignment:Alignment.center,children:[
-    Positioned.fill(child:Image.asset('assets/ui/level_badge_art.png',fit:BoxFit.contain)),
-    Padding(padding:EdgeInsets.symmetric(horizontal:width*.16),child:FittedBox(fit:BoxFit.scaleDown,child:Text('УРОВЕНЬ $level',maxLines:1,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800,shadows:[Shadow(color:Color(0xff9e74db),blurRadius:5)])))),
-  ]));
+  @override Widget build(BuildContext context)=>SizedBox(width:width,height:width*.25,child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:Text('УРОВЕНЬ $level',maxLines:1,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.w800)))));
 }
 
 class OrnateButton extends StatelessWidget {

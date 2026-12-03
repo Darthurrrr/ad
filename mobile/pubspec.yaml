@@ -23,6 +23,7 @@ flutter:
   assets:
     - assets/backgrounds/
     - assets/pets/
+    - assets/pets/reward/
     - assets/ui/
     - assets/ui/home/
     - assets/ui/summon/

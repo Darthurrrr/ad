@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show applyBoxFit;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lunar_valley/app_theme.dart';
 import 'package:lunar_valley/feature_scenes.dart';
@@ -19,19 +21,60 @@ void main(){
     await show(tester);
     expect(find.text('Событие'),findsOneWidget);
     final special=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));
-    expect((special.image as AssetImage).assetName,'assets/backgrounds/stella_banner.jpg');
+    expect((special.image as AssetImage).assetName,'assets/backgrounds/stella_banner.png');
     expect(special.fit,BoxFit.contain);
     expect(find.byKey(const ValueKey('banner-countdown')),findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const ValueKey('banner-special'))).dy,lessThan(tester.getTopLeft(find.byKey(const ValueKey('banner-classic'))).dy));
     await tester.tap(find.byKey(const ValueKey('banner-fenrir')));await tester.pump();
-    final image=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));expect((image.image as AssetImage).assetName,'assets/backgrounds/fenrir_banner.jpg');
+    final image=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));expect((image.image as AssetImage).assetName,'assets/backgrounds/fenrir_banner.png');
     expect(find.byKey(const ValueKey('banner-countdown')),findsNothing);
     await tester.tap(find.byKey(const ValueKey('banner-classic')));await tester.pump();
-    expect((tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art'))).image as AssetImage).assetName,'assets/backgrounds/kitsune_banner.jpg');
+    expect((tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art'))).image as AssetImage).assetName,'assets/backgrounds/kitsune_banner.png');
     expect(find.byKey(const ValueKey('summon-buy')),findsNothing);expect(find.byKey(const ValueKey('summon-resources')),findsOneWidget);
     final scroll=tester.state<ScrollableState>(find.descendant(of:find.byType(SummonScreen),matching:find.byType(Scrollable)).first);
     expect(scroll.position.maxScrollExtent,0);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('selector buttons have gradients, four-point stars and blue event', (tester) async {
+    await show(tester);
+    final eventBox=tester.widget<Container>(find.byKey(const ValueKey('banner-selector-style-2')));
+    final gradient=(eventBox.decoration! as BoxDecoration).gradient! as LinearGradient;
+    expect(gradient.colors.length,3);expect(gradient.colors.first,const Color(0xff347ac4));
+    expect(find.text('Событие · Стелла'),findsNothing);expect(find.text('Стелла'),findsOneWidget);
+    for(var i=0;i<3;i++) expect(find.byKey(ValueKey('selector-star-$i-1')),findsOneWidget);
+    final art=tester.getSize(find.byKey(const ValueKey('summon-banner-art')));
+    expect(art.width/art.height,closeTo(2,.01));
+    await tester.tap(find.byKey(const ValueKey('banner-fenrir')));await tester.pump();
+    final classic=tester.widget<Container>(find.byKey(const ValueKey('banner-selector-style-1')));
+    expect(((classic.decoration! as BoxDecoration).gradient! as LinearGradient).colors.toSet().length,greaterThan(1));
+    expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('2:1 banner stays proportional at different landscape sizes', (tester) async {
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    for(final viewport in [const Size(720,360),const Size(900,420),const Size(1200,400)]) {
+      tester.view.physicalSize=viewport;
+      await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:s,play:(_){},now:()=>DateTime(2026,1,5))));await tester.pump();
+      for(final selector in ['banner-special','banner-classic','banner-fenrir']) {
+        await tester.tap(find.byKey(ValueKey(selector)));await tester.pump();
+        final finder=find.byKey(const ValueKey('summon-banner-art'));
+        final bounds=tester.getSize(finder);
+        final image=tester.widget<Image>(finder);
+        expect(bounds.width/bounds.height,closeTo(2,.001));
+        expect(image.fit,BoxFit.contain);
+        expect(tester.takeException(),isNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+    // All three supplied images match the box and need neither cropping nor padding.
+    for(final name in ['stella','kitsune','fenrir']) {
+      final png=await rootBundle.load('assets/backgrounds/${name}_banner.png');
+      final width=png.getUint32(16),height=png.getUint32(20);
+      expect(width,1774);expect(height,887);
+      final fitted=applyBoxFit(BoxFit.contain,Size(width.toDouble(),height.toDouble()),const Size(800,400));
+      expect(fitted.source,Size(width.toDouble(),height.toDouble()));
+      expect(fitted.destination,const Size(800,400));
+    }
   });
   testWidgets('event expiry leaves an empty slot and does not charge', (tester) async {
     tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;

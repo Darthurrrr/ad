@@ -17,6 +17,7 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:Builder(builder:(context)=>Scaffold(body:TextButton(onPressed:()=>showDialog<void>(context:context,builder:(_)=>ProfileDialog(state:state)),child:const Text('Открыть'))))));
     await tester.tap(find.text('Открыть'));await tester.pump(const Duration(milliseconds:400));
     expect(find.byType(ProfileAvatarFrame),findsWidgets);expect(find.byType(LevelBadge),findsOneWidget);
+    expect(find.byWidgetPredicate((w)=>w is Image && w.image is AssetImage && ((w.image as AssetImage).assetName=='assets/ui/profile_frame_art.png' || (w.image as AssetImage).assetName=='assets/ui/level_badge_art.png')),findsNothing);
     await tester.enterText(find.byType(TextField),'Луна');
     await tester.ensureVisible(find.text('Сохранить'));await tester.pump();
     await tester.tap(find.text('Сохранить'));await tester.pump(const Duration(milliseconds:400));
