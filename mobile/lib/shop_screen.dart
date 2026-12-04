@@ -11,6 +11,8 @@ class ShopScreen extends StatefulWidget {
 class _ShopScreenState extends State<ShopScreen> {
   int tab=0;
   String error='';
+  final promo=TextEditingController();
+  @override void dispose(){promo.dispose();super.dispose();}
   void action(bool ok){setState(()=>error=ok?'':'Недостаточно алмазов.');}
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_){
     final s=widget.state;
@@ -24,11 +26,11 @@ class _ShopScreenState extends State<ShopScreen> {
         Row(children:[IconButton(tooltip:'Назад',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back)),const Text('МАГАЗИН',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),const Spacer(),const DiamondIcon(size:23),Text(' ${s.gems}  '),Image.asset('assets/ui/coin_icon.png',width:23,height:23,fit:BoxFit.contain),Text(' ${s.coins}')]),
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
           SizedBox(width:140,child:Column(children:[
-            for(final entry in [(0,'Предметы',Icons.inventory_2),(1,'Донат и обмен',Icons.diamond)]) Padding(padding:const EdgeInsets.only(bottom:5),child:ListTile(selected:tab==entry.$1,selectedTileColor:const Color(0xff654681),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),leading:Icon(entry.$3,color:ValleyColors.gold),title:Text(entry.$2,style:const TextStyle(fontSize:12)),onTap:()=>setState((){tab=entry.$1;error='';}))),
+            for(final entry in [(0,'Предметы',Icons.inventory_2),(1,'Обмен и промокоды',Icons.card_giftcard)]) Padding(padding:const EdgeInsets.only(bottom:5),child:ListTile(selected:tab==entry.$1,selectedTileColor:const Color(0xff654681),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12)),leading:Icon(entry.$3,color:ValleyColors.gold),title:Text(entry.$2,style:const TextStyle(fontSize:12)),onTap:()=>setState((){tab=entry.$1;error='';}))),
           ])),const SizedBox(width:10),
           Expanded(child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Text(tab==0?'Предметы долины':'Бесплатные начисления и обмен',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:ValleyColors.gold)),
-            if(tab==1) const Text('Только локально, реальных платежей нет.',style:TextStyle(color:ValleyColors.muted,fontSize:12)),
+            Text(tab==0?'Предметы долины':'Обмен и промокоды',style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold,color:ValleyColors.gold)),
+            if(tab==1) const Text('Промокоды действуют один раз в этом сохранении.',style:TextStyle(color:ValleyColors.muted,fontSize:12)),
             if(error.isNotEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(error,style:const TextStyle(color:Color(0xffffa9bc)))),
             const SizedBox(height:8),
             if(tab==0) ...[
@@ -36,8 +38,8 @@ class _ShopScreenState extends State<ShopScreen> {
               item(const Icon(Icons.ac_unit,color:Colors.cyanAccent),'Заморозка серии','Защищает один пропущенный день','40 ♦',()=>action(s.buyItem('streakFreeze',40))),
               for(final e in [('xp15','Ускоритель ×1,5',40),('xp2','Ускоритель ×2',70),('xp3','Ускоритель ×3',120)]) item(const Icon(Icons.bolt,color:ValleyColors.gold),e.$2,'Опыт игрока и питомца · 1 час','${e.$3} ♦',()=>action(s.buyItem(e.$1,e.$3))),
             ] else ...[
-              item(const DiamondIcon(size:32),'Тестовые алмазы','Бесплатно','+100 ♦',(){s.grantTestCurrency(gemsAmount:100);setState(()=>error='');}),
-              item(Image.asset('assets/ui/coin_icon.png',fit:BoxFit.contain),'Тестовые монеты','Бесплатно','+1000 ◉',(){s.grantTestCurrency(coinsAmount:1000);setState(()=>error='');}),
+              Row(children:[Expanded(child:TextField(key:const ValueKey('promo-input'),controller:promo,decoration:const InputDecoration(labelText:'Промокод'),onSubmitted:(_)=>setState(()=>error=s.redeemPromo(promo.text)))),const SizedBox(width:8),FilledButton(key:const ValueKey('promo-submit'),onPressed:()=>setState(()=>error=s.redeemPromo(promo.text)),child:const Text('Применить'))]),
+              const SizedBox(height:8),
               item(const Icon(Icons.swap_horiz,color:ValleyColors.gold),'Обмен алмазов','10 алмазов → 100 монет','Обменять',()=>action(s.exchangeGemsForCoins())),
             ],
           ]))),

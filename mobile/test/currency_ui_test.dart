@@ -7,18 +7,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('store test currency, exchange and navigation retain progress', (tester) async {
+  testWidgets('store promo and exchange retain progress', (tester) async {
     SharedPreferences.setMockInitialValues({});final s=ValleyState(await SharedPreferences.getInstance())..particles=false;
     tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),navigatorObservers:[homeRouteObserver],home:Home(s:s,play:(_){})));await tester.pump();
     await tester.tap(find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='20_shop.png'));
     await tester.pump(const Duration(milliseconds:400));
-    await tester.tap(find.text('Донат и обмен'));await tester.pump();
-    expect(find.text('Тестовые алмазы'),findsOneWidget);
-    await tester.tap(find.text('+100 ♦'));await tester.pump();expect(s.gems,160);
+    await tester.tap(find.text('Обмен и промокоды'));await tester.pump();
+    expect(find.text('Тестовые алмазы'),findsNothing);
+    await tester.enterText(find.byKey(const ValueKey('promo-input')),'1000');await tester.tap(find.byKey(const ValueKey('promo-submit')));await tester.pump();expect(s.gems,1060);
     await tester.ensureVisible(find.text('Обменять'));await tester.pump();
-    await tester.tap(find.text('Обменять'));await tester.pump();expect(s.gems,150);expect(s.coins,220);
+    await tester.tap(find.text('Обменять'));await tester.pump();expect(s.gems,1050);expect(s.coins,220);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

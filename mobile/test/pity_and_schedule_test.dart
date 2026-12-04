@@ -29,9 +29,11 @@ void main(){
     s.ensureEventBannerDeadline(DateTime.utc(2026,12,3,12));
     expect(s.eventDeadline,DateTime.utc(2026,12,6,3));
     expect(s.eventAvailable(DateTime.utc(2026,12,6,2,59)),true);
-    expect(s.eventAvailable(DateTime.utc(2026,12,6,3)),false);
+    expect(s.eventHero(DateTime.utc(2026,12,6,3)),'daffnia');
+    expect(s.eventDeadlineAt(DateTime.utc(2026,12,6,3)),DateTime.utc(2026,12,13,3));
+    expect(s.eventAvailable(DateTime.utc(2026,12,13,3)),false);
     await Future<void>.delayed(Duration.zero);s=ValleyState(prefs)..load();
-    s.ensureEventBannerDeadline(DateTime.utc(2026,12,8));expect(s.eventAvailable(DateTime.utc(2026,12,8)),false);
+    s.ensureEventBannerDeadline(DateTime.utc(2026,12,8));expect(s.eventHero(DateTime.utc(2026,12,8)),'daffnia');
   });
   test('old route progress is not rewarded retroactively; new milestone is once only',() async {
     final prefs=await SharedPreferences.getInstance();

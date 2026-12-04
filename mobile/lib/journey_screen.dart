@@ -29,7 +29,7 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
     if(index!=widget.state.journeyCompleted) return;
     final game=games.firstWhere((g)=>g.id==journeyGames[index%journeyGames.length]);
     final before=widget.state.journeyCompleted;
-    await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>GameScreen(state:widget.state,game:game,play:widget.play,journeyIndex:index)));
+    await Navigator.push(context,ValleyPageRoute<void>(builder:(_)=>GameScreen(state:widget.state,game:game,play:widget.play,journeyIndex:index)));
     if(!mounted || widget.state.journeyCompleted<=before) return;
     setState(()=>breaking=index);widget.play('reward');
     await breakFx.forward(from:0);

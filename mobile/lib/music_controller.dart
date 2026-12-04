@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:audioplayers/audioplayers.dart';
 
 const loadingTrack = 'audio/loading_theme.mp3';
+const underwaterTrack = 'audio/abyssal_drift.mp3';
 const backgroundTracks = ['audio/background_sakuya3.mp3', 'audio/background_music_labs.mp3'];
 
 /// One selection per app session, not a new track on every rebuild or resume.
@@ -33,7 +34,7 @@ class MusicController {
   MusicController(this.output, this.backgroundTrack);
   final MusicOutput output;
   final String backgroundTrack;
-  bool loading = true, enabled = true, foreground = true, _disposed = false;
+  bool loading = true, enabled = true, foreground = true, underwater = false, _disposed = false;
   String? _current;
   bool _playing = false;
   bool _ducked = false;
@@ -43,15 +44,15 @@ class MusicController {
   double get _volume => _ducked ? .08 : (_shop ? .16 : (_training ? .19 : .28));
   Future<void> _queue = Future.value();
 
-  Future<void> synchronize({required bool loading, required bool enabled, required bool foreground}) {
-    this.loading=loading; this.enabled=enabled; this.foreground=foreground;
+  Future<void> synchronize({required bool loading, required bool enabled, required bool foreground, bool underwater=false}) {
+    this.loading=loading; this.enabled=enabled; this.foreground=foreground;this.underwater=underwater;
     _queue = _queue.then((_) async {
       if (_disposed) return;
       if (!this.enabled || !this.foreground) {
         if (_playing) { await output.pause(); _playing=false; }
         return;
       }
-      final target = this.loading ? loadingTrack : backgroundTrack;
+      final target = this.loading ? loadingTrack : (this.underwater ? underwaterTrack : backgroundTrack);
       if (_current != target) {
         await output.playLoop(target);
         _current=target; _playing=true;

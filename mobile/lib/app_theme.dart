@@ -83,3 +83,14 @@ class ResourceCapsule extends StatelessWidget {
     child:Row(mainAxisSize:MainAxisSize.min,children:[Image.asset('assets/ui/$icon',width:23,height:23,fit:BoxFit.contain),const SizedBox(width:4),Text('$value',style:const TextStyle(fontWeight:FontWeight.bold)),const SizedBox(width:4),const Text('+',style:TextStyle(color:ValleyColors.gold))]),
   )));
 }
+
+/// Consistent, short transition for in-game pages, keeping route observers.
+class ValleyPageRoute<T> extends MaterialPageRoute<T> {
+  ValleyPageRoute({required super.builder,super.settings});
+  @override Duration get transitionDuration=>const Duration(milliseconds:200);
+  @override Duration get reverseTransitionDuration=>const Duration(milliseconds:200);
+  @override Widget buildTransitions(BuildContext context,Animation<double> animation,Animation<double> secondaryAnimation,Widget child) {
+    final curved=CurvedAnimation(parent:animation,curve:Curves.easeOutCubic,reverseCurve:Curves.easeInCubic);
+    return FadeTransition(opacity:curved,child:SlideTransition(position:Tween<Offset>(begin:const Offset(.025,0),end:Offset.zero).animate(curved),child:child));
+  }
+}

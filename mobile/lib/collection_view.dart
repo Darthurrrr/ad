@@ -24,7 +24,7 @@ class _CollectionViewState extends State<CollectionView> {
       if(visible.isEmpty) const Text('Нет питомцев для выбранных фильтров.'),
       Wrap(spacing:8,runSpacing:8,children:visible.map((p){
         final owned=s.owned.contains(p.id);final data=s.petData(p.id);
-        final image=Image.asset(p.image(owned?(data['stage'] as int? ?? 0):0),height:100,fit:BoxFit.contain);
+        final image=Image.asset(p.image(owned?(data['appearance'] as int? ?? data['stage'] as int? ?? 0):0),height:100,fit:BoxFit.contain);
         return SizedBox(width:150,child:Card(child:InkWell(onTap:owned?()=>widget.onChoose(p):null,child:Column(children:[
           if(owned) image else ColorFiltered(colorFilter:const ColorFilter.matrix([.2126,.7152,.0722,0,0,.2126,.7152,.0722,0,0,.2126,.7152,.0722,0,0,0,0,0,1,0]),child:Opacity(opacity:.55,child:image)),
           Text(p.name),Text(rarityNames[p.rarity]!,style:const TextStyle(color:ValleyColors.gold)),
