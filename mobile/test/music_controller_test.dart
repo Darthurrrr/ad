@@ -85,4 +85,13 @@ void main() {
     await controller.dispose();
   });
 
+  test('underwater track changes with the pet and returns to the chosen valley track', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:true,enabled:true,foreground:true,underwater:true);
+    await controller.synchronize(loading:false,enabled:true,foreground:true,underwater:true);
+    await controller.synchronize(loading:false,enabled:true,foreground:true,underwater:true);
+    await controller.synchronize(loading:false,enabled:true,foreground:true,underwater:false);
+    expect(output.calls,['play:$loadingTrack','play:$underwaterTrack','play:${backgroundTracks.first}']);
+    await controller.dispose();
+  });
 }

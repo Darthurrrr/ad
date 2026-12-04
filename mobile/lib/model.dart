@@ -4,10 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class Pet {
-  const Pet(this.id, this.name, this.title, this.rarity, {this.formCount=3, this.summonable=true});
+  const Pet(this.id, this.name, this.title, this.rarity, {this.formCount=3, this.summonable=true, this.eventOnly=false, this.world='valley'});
   final String id, name, title, rarity;
   final int formCount;
-  final bool summonable;
+  final bool summonable, eventOnly;
+  final String world;
   String image([int stage = 0]) => 'assets/pets/${id}_form${stage.clamp(0, formCount-1).toInt() + 1}.png';
 }
 const pets = [
@@ -22,6 +23,7 @@ const pets = [
   Pet('dusk_moth', 'Селена', 'Мотылёк сумеречных созвездий', 'epic'),
   Pet('kitsune', 'Кицунэ', 'Девятихвостая хранительница', 'mythic'),
   Pet('stella', 'Стелла', 'Небесный голубь', 'mythic'),
+  Pet('daffnia', 'Даффния', 'Божественная медуза', 'mythic', eventOnly:true, world:'underwater'),
   Pet('sakura_stag', 'Сакура', 'Дух цветущего леса', 'legendary'),
   Pet('lunar_stag', 'Лунария', 'Дух лунного леса', 'legendary'),
   Pet('fenrir', 'Фенрир', 'Волк древних рун', 'mythic'),
@@ -51,7 +53,7 @@ const eggChances = [55, 42, 30, 18, 0];
 
 
 const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
-const featuredPets = ['stella','kitsune','fenrir'];
+const featuredPets = ['stella','kitsune','fenrir','daffnia'];
 DateTime bannerWeek(DateTime now) => DateTime(now.year,now.month,now.day - now.weekday + 1);
 // Moscow is UTC+3, independent of the device's local time zone.
 DateTime nextMoscowBannerChange(DateTime now) {
@@ -111,11 +113,35 @@ class ValleyState extends ChangeNotifier {
     if(DateTime.tryParse(eventBannerUntil)!=null) return;
     eventBannerUntil=nextMoscowBannerChange(now).toIso8601String();update();
   }
-  bool eventAvailable(DateTime now) {
-    final deadline=DateTime.tryParse(eventBannerUntil);
-    return deadline!=null && now.toUtc().isBefore(deadline.toUtc());
+  String? eventHero(DateTime now) {
+    final deadline=DateTime.tryParse(eventBannerUntil)?.toUtc();
+    if(deadline==null) return null;
+    final utc=now.toUtc();
+    if(utc.isBefore(deadline)) return 'stella';
+    if(utc.isBefore(deadline.add(const Duration(days:7)))) return 'daffnia';
+    return null;
   }
+  bool eventAvailable(DateTime now) => eventHero(now)!=null;
   DateTime? get eventDeadline=>DateTime.tryParse(eventBannerUntil)?.toUtc();
+  DateTime? eventDeadlineAt(DateTime now) {
+    final deadline=eventDeadline;
+    if(deadline==null) return null;
+    return eventHero(now)=='daffnia' ? deadline.add(const Duration(days:7)) : deadline;
+  }
+  List<String> redeemedPromos=[];
+  String redeemPromo(String value) {
+    final code=value.trim();
+    if(code!='1000' && code!='1001') return 'Неизвестный промокод';
+    if(redeemedPromos.contains(code)) return 'Промокод уже использован';
+    if(code=='1000') { gems+=1000; }
+    else {
+      if(!owned.contains('daffnia')) owned.add('daffnia');
+      final data=petData('daffnia');
+      data['level']=99;data['xp']=0;progress['daffnia']=data;
+    }
+    redeemedPromos.add(code);update();
+    return code=='1000'?'Получено 1000 алмазов':'Даффния получила 99 уровень';
+  }
   bool profileRegistered = false;
   int journeyCompleted = 0;
   bool journeyChestClaimed = false;
@@ -176,7 +202,12 @@ class ValleyState extends ChangeNotifier {
   List<dynamic> history = [];
   Pet get pet => pets.firstWhere((p) => p.id == activePet, orElse: () => pets.first);
   Map<String, dynamic> petData(String id) => Map<String, dynamic>.from(progress[id] as Map? ?? {'level':1, 'xp':0, 'stage':0});
-  int get stage => (petData(activePet)['stage'] as int? ?? 0).clamp(0, 2).toInt();
+  int get unlockedStage => (petData(activePet)['stage'] as int? ?? 0).clamp(0, pet.formCount-1).toInt();
+  int get stage => (petData(activePet)['appearance'] as int? ?? unlockedStage).clamp(0, unlockedStage).toInt();
+  bool selectAppearance(int value) {
+    if(value<0 || value>unlockedStage) return false;
+    final data=petData(activePet);data['appearance']=value;progress[activePet]=data;update();return true;
+  }
   // Divide each rarity's hit threshold into three consecutive crack stages.
   int get eggStage => ((hits * 3) ~/ eggActions[tier]).clamp(0, 2).toInt() + 1;
   String get eggImage => 'assets/pets/egg_${eggSkins[tier]}_stage$eggStage.png';
@@ -195,6 +226,7 @@ class ValleyState extends ChangeNotifier {
       classicHatches=((m['classicHatches'] as int?)??0).clamp(0,1000000000).toInt();
       eventHatches=((m['eventHatches'] as int?)??0).clamp(0,1000000000).toInt();
       eventBannerUntil=m['eventBannerUntil'] as String? ?? '';
+      redeemedPromos=List<String>.from(m['redeemedPromos']??[]);
       loginStreak=m['loginStreak']??0;lastLoginDay=m['lastLoginDay']??'';boostMultiplier=(m['boostMultiplier'] as num?)?.toDouble()??1;boostExpires=m['boostExpires']??'';
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
       tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
@@ -236,7 +268,7 @@ class ValleyState extends ChangeNotifier {
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'redeemedPromos':redeemedPromos,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -245,7 +277,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    redeemedPromos=[]; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}
@@ -310,13 +342,13 @@ class ValleyState extends ChangeNotifier {
     final next=nextEvolutionLevel;
     final data=petData(activePet);
     if(next==null || (data['level'] as int? ?? 1)<next || (inventory['evolutionStone'] ?? 0)<1) return false;
-    data['stage']=(data['stage'] as int? ?? 0)+1;
+    data['stage']=(data['stage'] as int? ?? 0)+1;data['appearance']=data['stage'];
     progress[activePet]=data; inventory['evolutionStone']--; update();return true;
   }
   bool unlockNextEvolutionForTesting() {
     final data=petData(activePet);final current=data['stage'] as int? ?? 0;
     if(current>=pet.formCount-1) return false;
-    data['stage']=current+1;progress[activePet]=data;update();return true;
+    data['stage']=current+1;data['appearance']=data['stage'];progress[activePet]=data;update();return true;
   }
   bool buyEgg() { if (gems < eggPrice) return false; gems-=eggPrice; if (eggs==0) { tier=0; hits=0; } eggs++; update(); return true; }
   bool canSelectSummonBatch(int count,{String featured=''}) =>
@@ -347,7 +379,7 @@ class ValleyState extends ChangeNotifier {
     final minimumTier=count%50==0?3:count%10==0?2:0;
     final rarity=eggRarities[max(tier,minimumTier)];
     if(isEvent){eventHatches=count;}else{classicHatches=count;}
-    final candidates=pets.where((p)=>p.rarity==rarity && p.summonable).toList();
+    final candidates=pets.where((p)=>p.rarity==rarity && p.summonable && (!p.eventOnly || (isEvent && p.id==summonFeatured))).toList();
     Pet reward;
     if(rarity=='mythic' && summonRemaining>0 && summonFeatured.isNotEmpty) {
       final others=candidates.where((p)=>p.id!=summonFeatured).toList();

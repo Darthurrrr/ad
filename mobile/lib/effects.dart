@@ -115,9 +115,10 @@ class _StrokeInteractionState extends State<StrokeInteraction> {
 /// Draws a short-lived swipe trail without entering the gesture arena or
 /// blocking the child. The child remains responsible for taps and swipes.
 class SlashEffectOverlay extends StatefulWidget {
-  const SlashEffectOverlay({super.key, required this.child, this.enabled = true});
+  const SlashEffectOverlay({super.key, required this.child, this.enabled = true, this.glowColor=const Color(0xffbdabff)});
   final Widget child;
   final bool enabled;
+  final Color glowColor;
   @override State<SlashEffectOverlay> createState() => _SlashEffectOverlayState();
 }
 
@@ -165,7 +166,7 @@ class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTick
     onPointerDown:_down,onPointerMove:_move,onPointerUp:_up,onPointerCancel:_cancel,
     child:Stack(fit:StackFit.passthrough,children:[widget.child,
       Positioned.fill(child:IgnorePointer(child:RepaintBoundary(key:_canvasKey,child:CustomPaint(
-        key:const ValueKey('slash-painter'),painter:SlashTrailPainter(_points,_fade,_changed,()=>_length),
+        key:const ValueKey('slash-painter'),painter:SlashTrailPainter(_points,_fade,_changed,()=>_length,glowColor:widget.glowColor),
       )))),
     ]),
   );
@@ -174,8 +175,8 @@ class _SlashEffectOverlayState extends State<SlashEffectOverlay> with SingleTick
 /// Two unblurred continuous strokes replace dozens of individually blurred
 /// segments. A tap leaves no fabricated path or checkmark.
 class SlashTrailPainter extends CustomPainter {
-  SlashTrailPainter(this.points,this.fade,Listenable changed,this.pathLength):super(repaint:Listenable.merge([fade,changed]));
-  final List<Offset> points;final Animation<double> fade;final double Function() pathLength;
+  SlashTrailPainter(this.points,this.fade,Listenable changed,this.pathLength,{this.glowColor=const Color(0xffbdabff)}):super(repaint:Listenable.merge([fade,changed]));
+  final List<Offset> points;final Animation<double> fade;final double Function() pathLength;final Color glowColor;
   @override void paint(Canvas canvas,Size size){
     if(points.length<2)return;
     final opacity=(1-fade.value).clamp(0.0,1.0).toDouble();
@@ -186,11 +187,11 @@ class SlashTrailPainter extends CustomPainter {
     }
     path.lineTo(points.last.dx,points.last.dy);
     final width=5.0+math.min(7.0,pathLength()*.022);
-    final glow=Paint()..color=const Color(0xffbdabff).withValues(alpha:opacity*.25)..style=PaintingStyle.stroke..strokeWidth=width+7..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
+    final glow=Paint()..color=glowColor.withValues(alpha:opacity*.35)..style=PaintingStyle.stroke..strokeWidth=width+7..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
     final core=Paint()..color=const Color(0xfffaf7ff).withValues(alpha:opacity*.9)..style=PaintingStyle.stroke..strokeWidth=width..strokeCap=StrokeCap.round..strokeJoin=StrokeJoin.round;
     canvas.drawPath(path,glow);canvas.drawPath(path,core);
   }
-  @override bool shouldRepaint(covariant SlashTrailPainter old)=>false;
+  @override bool shouldRepaint(covariant SlashTrailPainter old)=>old.glowColor!=glowColor;
 }
 
 /// A short, non-interactive golden flare for rare rewards.
@@ -396,4 +397,62 @@ class _EyeSparklePainter extends CustomPainter {
     }
   }
   @override bool shouldRepaint(covariant _EyeSparklePainter old)=>old.petId!=petId || old.stage!=stage || old.motion!=motion;
+}
+
+/// Slow, translucent rising bubbles for underwater scenes only.
+class BubbleField extends StatefulWidget {
+  const BubbleField({super.key,this.count=18});
+  final int count;
+  @override State<BubbleField> createState()=>_BubbleFieldState();
+}
+class _BubbleFieldState extends State<BubbleField> with SingleTickerProviderStateMixin {
+  late final AnimationController motion;
+  @override void initState(){super.initState();motion=AnimationController(vsync:this,duration:const Duration(seconds:18))..repeat();}
+  @override void dispose(){motion.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>IgnorePointer(child:RepaintBoundary(child:CustomPaint(painter:_BubblePainter(motion,widget.count),child:const SizedBox.expand())));
+}
+class _BubblePainter extends CustomPainter {
+  _BubblePainter(this.motion,this.count):super(repaint:motion);
+  final Animation<double> motion;final int count;
+  @override void paint(Canvas canvas,Size size){
+    final random=math.Random(914);
+    for(var i=0;i<count;i++) {
+      final x=random.nextDouble(),y=random.nextDouble(),r=2.0+random.nextDouble()*5,phase=random.nextDouble()*math.pi*2;
+      final t=motion.value;
+      final p=Offset((x*size.width+math.sin(t*math.pi*2+phase)*7).clamp(0.0,size.width).toDouble(),(1-((y+t)%1))*size.height);
+      canvas.drawCircle(p,r,Paint()..color=const Color(0x447feaff)..style=PaintingStyle.fill);
+      canvas.drawCircle(p,r,Paint()..color=const Color(0xaae9ffff)..style=PaintingStyle.stroke..strokeWidth=.8);
+      canvas.drawCircle(p+Offset(-r*.3,-r*.3),r*.17,Paint()..color=const Color(0xbbefffff));
+    }
+  }
+  @override bool shouldRepaint(covariant _BubblePainter old)=>old.count!=count || old.motion!=motion;
+}
+
+/// The supplied art is a single illustration. Small independent horizontal
+/// shifts of its lower strips suggest flowing tentacles, not skeletal rigging.
+class FloatingJelly extends StatefulWidget {
+  const FloatingJelly({super.key,required this.asset,required this.enabled});
+  final String asset;final bool enabled;
+  @override State<FloatingJelly> createState()=>_FloatingJellyState();
+}
+class _FloatingJellyState extends State<FloatingJelly> with SingleTickerProviderStateMixin {
+  late final AnimationController motion;
+  @override void initState(){super.initState();motion=AnimationController(vsync:this,duration:const Duration(seconds:4))..repeat();}
+  @override void dispose(){motion.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    Widget art()=>Image.asset(widget.asset,fit:BoxFit.contain,alignment:Alignment.bottomCenter);
+    if(!widget.enabled) return art();
+    return AnimatedBuilder(animation:motion,builder:(context,_)=>Stack(fit:StackFit.expand,children:[
+      for(var i=0;i<6;i++) ClipRect(clipper:_JellyStrip(i),child:Transform.translate(offset:Offset(i==0?0:math.sin(motion.value*math.pi*2-i*.55)*i*.65,0),child:art())),
+    ]));
+  }
+}
+class _JellyStrip extends CustomClipper<Rect> {
+  _JellyStrip(this.index);final int index;
+  @override Rect getClip(Size size) {
+    final top=index==0?0:.40+(index-1)*.12;
+    final bottom=index==0 ? .40 :(.40+index*.12).clamp(0.0,1.0).toDouble();
+    return Rect.fromLTRB(0,size.height*top,size.width,size.height*bottom);
+  }
+  @override bool shouldReclip(covariant _JellyStrip old)=>old.index!=index;
 }

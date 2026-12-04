@@ -83,6 +83,9 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:s,play:(_){},now:()=>time)));await tester.pump();
     expect(find.byKey(const ValueKey('summon-banner-art')),findsOneWidget);
     time=DateTime.utc(2026,12,6,3);await tester.pump(const Duration(seconds:15));
+    expect((tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art'))).image as AssetImage).assetName,'assets/backgrounds/daffnia_banner.png');
+    expect(find.text('Даффния'),findsOneWidget);
+    time=DateTime.utc(2026,12,13,3);await tester.pump(const Duration(seconds:15));
     expect(find.byKey(const ValueKey('event-empty')),findsOneWidget);expect(find.byKey(const ValueKey('summon-banner-art')),findsNothing);
     await tester.tap(find.byKey(const ValueKey('summon-open')));await tester.pump();await tester.pump(const Duration(milliseconds:400));
     expect(s.gems,300);expect(s.eggs,0);expect(s.summonRemaining,0);

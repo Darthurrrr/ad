@@ -14,7 +14,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
   late int preview;
   @override void initState(){super.initState();preview=widget.state.stage;}
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_){
-    final s=widget.state;final pet=s.pet;final stage=s.stage;
+    final s=widget.state;final pet=s.pet;final stage=s.unlockedStage;
     final next=s.nextEvolutionLevel;final level=s.petData(s.activePet)['level'] as int? ?? 1;
     final stones=s.inventory['evolutionStone'] ?? 0;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
@@ -29,8 +29,9 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
             Text('${rarityNames[pet.rarity]} · уровень $level / 99',style:const TextStyle(color:ValleyColors.gold)),const SizedBox(height:12),
             Text('Открытая форма: ${stage+1} / ${pet.formCount}'),const SizedBox(height:8),
             Text(next==null?'Все доступные формы открыты.':'Следующая форма: уровень $next и 1 камень эволюции.'),
-            if(next!=null) ...[const SizedBox(height:12),OrnateButton(key:const ValueKey('evolve-action'),label:'Эволюция',enabled:level>=next && stones>0,onTap:(){if(s.evolveActivePet()){setState(()=>preview=s.stage);widget.play('egg_upgrade');}})],
-            const SizedBox(height:8),const Text('Стрелками можно посмотреть формы до их открытия.',style:TextStyle(color:ValleyColors.muted,fontSize:12)),
+            if(next!=null) ...[const SizedBox(height:12),OrnateButton(key:const ValueKey('evolve-action'),label:'Эволюция',enabled:level>=next && stones>0,onTap:(){if(s.evolveActivePet()){setState(()=>preview=s.unlockedStage);widget.play('egg_upgrade');}})],
+            const SizedBox(height:8),const Text('Стрелками можно посмотреть все формы и выбрать открытую.',style:TextStyle(color:ValleyColors.muted,fontSize:12)),
+            if(preview<=stage) ...[const SizedBox(height:8),OrnateButton(key:const ValueKey('choose-appearance'),label:preview==s.stage?'Выбрана':'Выбрать форму',enabled:preview!=s.stage,onTap:()=>s.selectAppearance(preview))],
           ])))),
           Expanded(child:Column(children:[Expanded(child:Stack(alignment:Alignment.center,children:[
             if(s.particles && preview>0) EvolutionHalo(stage:preview),
