@@ -22,7 +22,8 @@ const games=[
 ];
 
 class EggScreen extends StatefulWidget {
-  const EggScreen({super.key, required this.s, required this.play, this.random});
+  const EggScreen({super.key, required this.s, required this.play, this.random, this.tutorial=false});
+  final bool tutorial;
   final ValleyState s;
   final void Function(String) play;
   final Random? random;
@@ -44,6 +45,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
     super.initState();
     random=widget.random ?? Random();
     shownEgg=widget.s.eggImage; shownTier=widget.s.tier;
+    if(widget.tutorial && widget.s.prologueStep==11) reward=HatchResult(pets.firstWhere((p)=>p.id=='shadow_cat'),true,0);
     impact=AnimationController(vsync:this,duration:const Duration(milliseconds:450));
     glow=AnimationController(vsync:this,duration:const Duration(seconds:3))..repeat(reverse:true);
     revealFx=AnimationController(vsync:this,duration:const Duration(milliseconds:2200));
@@ -55,7 +57,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
     busy = true;
     impact.forward(from:0);
     final previousTier = widget.s.tier;
-    final result = widget.s.hitEgg(random);
+    final result = widget.tutorial ? widget.s.hitStarterEgg() : widget.s.hitEgg(random);
     widget.play(result != null ? 'egg_hatch' : widget.s.tier != previousTier ? 'egg_crack_upgrade' : 'egg_tap_tier$previousTier');
     if (result == null) {
       setState(() { shownEgg=widget.s.eggImage; shownTier=widget.s.tier; });
@@ -92,7 +94,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
         if(widget.s.particles) EggOrbit(animation:glow,color:color),
         if(widget.s.particles) SparkleBurst(animation:impact,color:const Color(0xffffe6aa)),
         SlashEffectOverlay(enabled:widget.s.particles,child:StrokeInteraction(
-          key:const ValueKey('ritual-egg'),onStroke:hit,
+          key:const ValueKey('ritual-egg'),onStroke:hit,allowTap:!widget.tutorial,
           child:AnimatedBuilder(animation:impact,builder:(context,child) {
             final t=impact.value;
             final shake=sin(t*pi*5)*(1-t)*.06;
@@ -102,6 +104,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
         )),
       ]))) else IgnorePointer(ignoring:blackout || busy,child:GestureDetector(
         key:const ValueKey('hatch-continue'),behavior:HitTestBehavior.opaque,onTap:(){
+          if(widget.tutorial) {widget.s.advancePrologue();return;}
           if(widget.s.summonRemaining>0) {setState((){reward=null;shownEgg=widget.s.eggImage;shownTier=widget.s.tier;blackout=false;busy=false;});revealFx.reset();}
           else {Navigator.pop(context);}
         },child:SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(fit:StackFit.expand,children:[
@@ -116,7 +119,8 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
           Positioned(bottom:5,left:0,right:0,child:Text(widget.s.summonRemaining>0?'Коснись экрана · осталось ${widget.s.summonRemaining}':'Коснись экрана, чтобы продолжить',textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:11,shadows:[Shadow(color:Colors.black,blurRadius:6)]))),
         ]))))),
       IgnorePointer(child:AnimatedOpacity(opacity:blackout?1:0,duration:const Duration(milliseconds:350),child:Container(color:Colors.black))),
-      if(reward==null && !blackout) SafeArea(child:Align(alignment:Alignment.topLeft,child:IconButton(key:const ValueKey('ritual-back'),tooltip:'Позже',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back,color:Colors.white)))),
+      if(widget.tutorial && reward==null && !blackout) SafeArea(child:Align(alignment:Alignment.topLeft,child:Padding(padding:const EdgeInsets.all(8),child:SizedBox(width:MediaQuery.sizeOf(context).width*.24,child:Column(mainAxisSize:MainAxisSize.min,children:[Image.asset('assets/ui/nova/nova_surprised.png',height:MediaQuery.sizeOf(context).height*.25,fit:BoxFit.contain),const Text('Нова: проведи пальцем по яйцу!',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:5)]))]))))),
+      if(!widget.tutorial && reward==null && !blackout) SafeArea(child:Align(alignment:Alignment.topLeft,child:IconButton(key:const ValueKey('ritual-back'),tooltip:'Позже',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back,color:Colors.white)))),
     ]));
   }
 }

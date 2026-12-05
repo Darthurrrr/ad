@@ -92,8 +92,8 @@ class _BurstPainter extends CustomPainter {
 
 /// Counts taps and deliberate reversals without swallowing gestures from its child.
 class StrokeInteraction extends StatefulWidget {
-  const StrokeInteraction({super.key,required this.child,required this.onStroke});
-  final Widget child;final VoidCallback onStroke;
+  const StrokeInteraction({super.key,required this.child,required this.onStroke,this.allowTap=true});
+  final Widget child;final VoidCallback onStroke;final bool allowTap;
   @override State<StrokeInteraction> createState()=>_StrokeInteractionState();
 }
 class _StrokeInteractionState extends State<StrokeInteraction> {
@@ -108,7 +108,7 @@ class _StrokeInteractionState extends State<StrokeInteraction> {
     direction=direction==null?d:direction!+d;segment+=d.distance;
     if(direction!.distance<1)direction=d;
   }
-  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if(!counted || segment>=18)widget.onStroke();pointer=null;}
+  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if((widget.allowTap && !counted) || segment>=18)widget.onStroke();pointer=null;}
   @override Widget build(BuildContext context)=>Listener(behavior:HitTestBehavior.opaque,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:(e){if(pointer==e.pointer)pointer=null;},child:widget.child);
 }
 
