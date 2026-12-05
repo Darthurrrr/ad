@@ -199,9 +199,9 @@ class ValleyState extends ChangeNotifier {
   }
   void advancePrologue() {
     if(prologueComplete) return;
-    if((prologueStep>=1 && prologueStep<5) || (prologueStep>=6 && prologueStep<9) || prologueStep==11 || prologueStep==12) {prologueStep++;update();return;}
-    if(prologueStep==9) {eggs++;tier=0;hits=0;prologueStep=10;update();return;}
-    if(prologueStep==13) {prologueComplete=true;profileRegistered=true;update();}
+    if((prologueStep>=1 && prologueStep<5) || prologueStep==6 || (prologueStep>=11 && prologueStep<14)) {prologueStep++;update();return;}
+    if(prologueStep==7) {eggs++;tier=0;hits=0;prologueStep=10;update();return;}
+    if(prologueStep==14) {prologueComplete=true;profileRegistered=true;update();}
   }
   HatchResult? hitStarterEgg() {
     if(prologueComplete || prologueStep!=10 || eggs<1) return null;
@@ -250,7 +250,7 @@ class ValleyState extends ChangeNotifier {
     return 0;
   }
   bool buyItem(String id,int price,{bool coinsCurrency=false}) {
-    if(id=='lantern' || id=='trail' || (coinsCurrency ? coins<price : gems<price)) return false;
+    if(price<=0 || id=='lantern' || id=='trail' || (coinsCurrency ? coins<price : gems<price)) return false;
     if(coinsCurrency) {coins-=price;} else {gems-=price;}
     inventory[id]=(inventory[id] as int? ?? 0)+1;update();return true;
   }
@@ -290,7 +290,10 @@ class ValleyState extends ChangeNotifier {
       profileRegistered=m['profileRegistered']??true;
       legacyRegistration=m['legacyRegistration'] as bool? ?? (!m.containsKey('prologueStarted') && !profileRegistered);
       prologueStarted=m['prologueStarted'] as bool? ?? false;prologueComplete=m['prologueComplete'] as bool? ?? profileRegistered;
-      prologueStep=((m['prologueStep'] as int?)??0).clamp(0,13).toInt();
+      prologueStep=((m['prologueStep'] as int?)??0).clamp(0,14).toInt();
+      // Older unfinished scripts had two extra dialogue pages before the egg.
+      // Rewind only those pages; never reset the egg, pet, or completed profiles.
+      if((m['prologueVersion'] as int? ?? 1)<2 && !prologueComplete && (prologueStep==8 || prologueStep==9)) prologueStep=7;
       journeyCompleted=((m['journeyCompleted'] as int?)??0).clamp(0,1000000).toInt();
       journeyChestClaimed=m['journeyChestClaimed']??false;
       journeyRewardBaseline=((m['journeyRewardBaseline'] as int?) ?? (journeyCompleted~/5)*5).clamp(0,1000000).toInt();
@@ -341,7 +344,7 @@ class ValleyState extends ChangeNotifier {
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -397,7 +400,7 @@ class ValleyState extends ChangeNotifier {
     if(!f.active || festivalGames(now)<3 || festivalClaimed==f.key) return false;
     festivalClaimed=f.key; gems+=20; update(); return true;
   }
-  bool exchangeGemsForCoins({int gemsCost=10,int coinAmount=100}) {
+  bool exchangeGemsForCoins({int gemsCost=1,int coinAmount=100}) {
     if(gemsCost<=0 || coinAmount<=0 || gems<gemsCost) return false;
     gems-=gemsCost;coins+=coinAmount;update();return true;
   }

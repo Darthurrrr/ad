@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'effects.dart';
@@ -63,7 +64,7 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
   Widget _arrow(IconData icon,VoidCallback onTap)=>Material(color:const Color(0xbb241a3e),shape:const CircleBorder(),child:IconButton(onPressed:onTap,icon:Icon(icon,color:Colors.white),tooltip:'Перейти к островам'));
   Widget _area(int area,Size size){
     final positions=area.isEven?const [Offset(.16,.68),Offset(.38,.46),Offset(.62,.63),Offset(.84,.39)]:const [Offset(.16,.59),Offset(.38,.37),Offset(.62,.61),Offset(.84,.44)];
-    final nodeSize=math.min(76.0,math.max(54.0,size.height*.20));
+    final nodeSize=math.min(128.0,math.max(70.0,size.height*.28));
     return Stack(children:[
       Positioned.fill(child:CustomPaint(painter:_RoutePainter(positions))),
       for(var i=0;i<4;i++) Positioned(left:(size.width*positions[i].dx-nodeSize/2).clamp(0.0,size.width-nodeSize).toDouble(),top:(size.height*positions[i].dy-nodeSize/2).clamp(0.0,size.height-nodeSize).toDouble(),width:nodeSize,height:nodeSize,child:_node(area*4+i)),
@@ -76,10 +77,20 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
   }
   Widget _node(int index){
     final done=index<widget.state.journeyCompleted, active=index==widget.state.journeyCompleted;
-    return Semantics(button:true,enabled:active,label:'Уровень ${index+1}: ${done?'пройден':active?'доступен':'закрыт'}',child:InkWell(key:ValueKey('journey-node-$index'),onTap:active?()=>openLevel(index):null,customBorder:const CircleBorder(),child:Stack(alignment:Alignment.center,children:[
+    final island=Image.asset('assets/ui/journey_island.png',key:ValueKey('journey-island-$index'),fit:BoxFit.contain);
+    return Semantics(button:true,enabled:active,label:'Уровень ${index+1}: ${done?'пройден':active?'доступен':'закрыт'}',child:InkWell(key:ValueKey('journey-node-$index'),onTap:active?()=>openLevel(index):null,child:Stack(alignment:Alignment.center,children:[
       if(breaking==index && widget.state.particles) SparkleBurst(animation:breakFx,color:const Color(0xffffe7a1)),
-      AnimatedBuilder(animation:breakFx,builder:(context,child){final t=breaking==index?breakFx.value:0.0;return Transform.scale(scale:1-t*.35,child:Opacity(opacity:(1-t).clamp(0.0,1.0).toDouble(),child:child));},child:Container(decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xaa271745),border:Border.all(color:active?ValleyColors.gold:done?const Color(0xffbde7e8):const Color(0xffa698bf),width:active?3:1.5),boxShadow:active?const [BoxShadow(color:Color(0xaaffd96b),blurRadius:20)]:[]),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(done?'✧':'◆',style:TextStyle(fontSize:27,height:1,color:active?ValleyColors.gold:done?const Color(0xffbde7e8):const Color(0xffa89cb6))),Text('${index+1} · 1♦',style:const TextStyle(fontSize:10,color:Colors.white,fontWeight:FontWeight.bold))])))),
+      AnimatedBuilder(animation:breakFx,builder:(context,child){final t=breaking==index?breakFx.value:0.0;return Transform.scale(scale:1-t*.12,child:Opacity(opacity:(1-t*.45).clamp(0.0,1.0).toDouble(),child:child));},child:Stack(alignment:Alignment.center,children:[
+        if(active) Positioned.fill(child:ImageFiltered(imageFilter:ui.ImageFilter.blur(sigmaX:7,sigmaY:7),child:ColorFiltered(colorFilter:const ColorFilter.mode(Color(0xaaffdb72),BlendMode.srcIn),child:Image.asset('assets/ui/journey_island.png',fit:BoxFit.contain)))),
+        Positioned.fill(child:Opacity(opacity:active?1:done ? .82 : .48,child:ColorFiltered(colorFilter:ColorFilter.mode(done||active?Colors.transparent:const Color(0xffaaa8bc),done||active?BlendMode.dst:BlendMode.saturation),child:island))),
+        if(active) Positioned(top:3,right:7,child:IgnorePointer(child:Container(
+          key:ValueKey('journey-available-$index'),width:27,height:27,
+          decoration:BoxDecoration(color:const Color(0xff59407b),shape:BoxShape.circle,border:Border.all(color:const Color(0xffffdf85),width:2),boxShadow:const [BoxShadow(color:Color(0x99513679),blurRadius:6)]),
+          child:const Center(child:Text('!',style:TextStyle(color:Color(0xffffe796),fontSize:20,height:1,fontWeight:FontWeight.w900)))))),
+        Positioned(bottom:4,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),decoration:BoxDecoration(color:const Color(0xdd271745),borderRadius:BorderRadius.circular(9),border:Border.all(color:active?ValleyColors.gold:const Color(0xffb6a7cc))),child:Text(done?'✓ ${index+1}':'${index+1} · 1♦',style:const TextStyle(fontSize:11,color:Colors.white,fontWeight:FontWeight.bold)))),
+      ])),
     ])));
+
   }
 }
 class _RoutePainter extends CustomPainter {

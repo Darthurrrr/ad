@@ -30,7 +30,12 @@ void main(){
     tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:JourneyScreen(state:s,play:(_){})));await tester.pump();
-    for(var i=0;i<4;i++) expect(find.byKey(ValueKey('journey-node-$i')),findsOneWidget);
+    for(var i=0;i<4;i++) {expect(find.byKey(ValueKey('journey-node-$i')),findsOneWidget);expect(find.byKey(ValueKey('journey-island-$i')),findsOneWidget);}
+    expect(find.byKey(const ValueKey('journey-available-0')),findsOneWidget);
+    expect(find.byKey(const ValueKey('journey-available-1')),findsNothing);
+    s.journeyCompleted=1;s.update();await tester.pump();
+    expect(find.byKey(const ValueKey('journey-available-0')),findsNothing);
+    expect(find.byKey(const ValueKey('journey-available-1')),findsOneWidget);
     expect(find.byKey(const ValueKey('journey-node-4')),findsNothing);
     expect(tester.takeException(),isNull);
     await tester.drag(find.byType(PageView),const Offset(-300,0));await tester.pump(const Duration(milliseconds:700));

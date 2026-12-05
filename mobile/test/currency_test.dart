@@ -7,11 +7,11 @@ void main(){
   test('test grants and conversion persist, reject invalid or unaffordable exchanges',() async {
     final prefs=await SharedPreferences.getInstance();final s=ValleyState(prefs);
     s.grantTestCurrency(gemsAmount:100,coinsAmount:1000);expect(s.gems,160);expect(s.coins,1120);
-    expect(s.exchangeGemsForCoins(),true);expect(s.gems,150);expect(s.coins,1220);
+    expect(s.exchangeGemsForCoins(),true);expect(s.gems,159);expect(s.coins,1220);
     expect(s.exchangeGemsForCoins(gemsCost:0),false);
-    expect(s.exchangeGemsForCoins(gemsCost:1000),false);expect(s.gems,150);expect(s.coins,1220);
+    expect(s.exchangeGemsForCoins(gemsCost:1000),false);expect(s.gems,159);expect(s.coins,1220);
     await Future<void>.delayed(Duration.zero);final restored=ValleyState(prefs)..load();
-    expect(restored.gems,150);expect(restored.coins,1220);
+    expect(restored.gems,159);expect(restored.coins,1220);
   });
   test('developer evolution affects only owned selected spirit and preserves level',() async {
     final s=ValleyState(await SharedPreferences.getInstance());

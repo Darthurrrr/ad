@@ -7,15 +7,76 @@ import 'games.dart';
 import 'model.dart';
 
 /// The first-time experience is saved independently of the existing profile.
+abstract class NovaDialogueAudio {
+  Future<void> play(int step);
+  Future<void> stop();
+  Future<void> pause();
+  Future<void> resume();
+  bool get playing;
+  bool get paused;
+  Future<void> dispose();
+}
+class PlayerNovaDialogueAudio implements NovaDialogueAudio {
+  final AudioPlayer _player=AudioPlayer();
+  static final _context=AudioContext(android:const AudioContextAndroid(audioFocus:AndroidAudioFocus.none));
+  @override Future<void> play(int step)=>_player.play(AssetSource('audio/nova_story_${step.toString().padLeft(2,'0')}.wav'),volume:.9,ctx:_context);
+  @override Future<void> stop()=>_player.stop();
+  @override Future<void> pause()=>_player.pause();
+  @override Future<void> resume()=>_player.resume();
+  @override bool get playing=>_player.state==PlayerState.playing;
+  @override bool get paused=>_player.state==PlayerState.paused;
+  @override Future<void> dispose()=>_player.dispose();
+}
 class PrologueScreen extends StatefulWidget {
-  const PrologueScreen({super.key,required this.state,required this.play});
-  final ValleyState state;final void Function(String) play;
+  const PrologueScreen({super.key,required this.state,required this.play,this.dialogueAudio});
+  final ValleyState state;final void Function(String) play;final NovaDialogueAudio? dialogueAudio;
   @override State<PrologueScreen> createState()=>_PrologueScreenState();
 }
-class _PrologueScreenState extends State<PrologueScreen> {
+class _PrologueScreenState extends State<PrologueScreen> with WidgetsBindingObserver {
   final name=TextEditingController();String? error;
-  @override void initState(){super.initState();WidgetsBinding.instance.addPostFrameCallback((_){if(mounted) widget.state.startPrologue();});}
-  @override void dispose(){name.dispose();super.dispose();}
+  late final NovaDialogueAudio dialogueVoice;
+  Future<void> _voiceQueue=Future.value();
+  int? _voiceStep;bool? _voiceSound;int _voiceRequest=0;bool foreground=true, _voicePending=false;
+  @override void initState(){
+    super.initState();WidgetsBinding.instance.addObserver(this);
+    dialogueVoice=widget.dialogueAudio ?? PlayerNovaDialogueAudio();
+    widget.state.addListener(_syncVoice);_syncVoice();
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted) widget.state.startPrologue();});
+  }
+  @override void didUpdateWidget(covariant PrologueScreen old){
+    super.didUpdateWidget(old);
+    if(old.state!=widget.state){old.state.removeListener(_syncVoice);widget.state.addListener(_syncVoice);_voiceStep=null;_syncVoice();}
+  }
+  bool _hasVoice(int step)=>step>=1 && step<=7 || step>=12 && step<=14;
+  void _syncVoice(){
+    final step=widget.state.prologueStep;
+    if(_voiceStep==step && _voiceSound==widget.state.sound) return;
+    _voiceStep=step;_voiceSound=widget.state.sound;_playVoice(step);
+  }
+  void _playVoice(int step){
+    final request=++_voiceRequest;
+    _voicePending=widget.state.sound && _hasVoice(step) && !foreground;
+    _voiceQueue=_voiceQueue.then((_) async {
+      if(!mounted || request!=_voiceRequest)return;
+      await dialogueVoice.stop();
+      if(!mounted || request!=_voiceRequest || !foreground || !widget.state.sound || !_hasVoice(step))return;
+      await dialogueVoice.play(step);
+    }).catchError((Object _) {});
+  }
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    foreground=state==AppLifecycleState.resumed;
+    _voiceQueue=_voiceQueue.then((_) async {
+      if(!mounted)return;
+      if(!foreground){if(dialogueVoice.playing) await dialogueVoice.pause();}
+      else if(_voicePending){_voicePending=false;_playVoice(widget.state.prologueStep);}
+      else if(dialogueVoice.paused && widget.state.sound){await dialogueVoice.resume();}
+    }).catchError((Object _) {});
+  }
+  @override void dispose(){
+    _voiceRequest++;widget.state.removeListener(_syncVoice);WidgetsBinding.instance.removeObserver(this);
+    _voiceQueue=_voiceQueue.then((_)=>dialogueVoice.dispose()).catchError((Object _) {});
+    name.dispose();super.dispose();
+  }
   void submit(){
     if(!widget.state.enterPrologueName(name.text)) {setState(()=>error='Введи имя, чтобы продолжить');return;}
     FocusManager.instance.primaryFocus?.unfocus();
@@ -25,29 +86,28 @@ class _PrologueScreenState extends State<PrologueScreen> {
     if(step==0) return WakeScene(sound:s.sound,particles:s.particles,onFinished:s.finishWake);
     if(step==10 || step==11) return EggScreen(key:const ValueKey('starter-egg-screen'),s:s,play:widget.play,tutorial:true);
     final text=switch(step){
-      1=>'Ха-ха! Вот теперь ты точно проснулся!',
-      2=>'Меня зовут Нова. Я уже начал думать, что ты никогда не очнёшься.',
-      3=>'Ты, наверное, совсем не понимаешь, где оказался?',
-      4=>'Не переживай. Я всё тебе покажу! Но сначала…',
-      5=>'Как тебя зовут?',
-      6=>'Очень приятно, ${s.name}! Теперь мы знакомы.',
-      7=>'Знаешь, я нашёл кое-что интересное, пока ждал твоего пробуждения…',
-      8=>'Смотри! Это яйцо. Кажется, внутри кто-то есть!',
-      9=>'Но оно не откроется само. Попробуешь?',
-      12=>'Ух ты! Посмотри, кто появился! Это Сумрак!',
-      13=>'Теперь вы будете вместе. Заботься о нём, играй, и он сможет развиваться вместе с тобой!',
+      1=>'Вот теперь ты точно проснулся! Пожалуйста, не пугайся: я рядом и помогу тебе освоиться.',
+      2=>'Меня зовут Нова. Ты в Лунной долине, мире парящих островов и волшебных существ. Я давно ждал, когда ты откроешь глаза.',
+      3=>'Каждый остров хранит свои испытания. Проходя их, мы будем открывать дорогу дальше. Тебе не придётся путешествовать одному.',
+      4=>'Прежде чем отправиться в путь, нам нужно познакомиться. Как я могу к тебе обращаться?',
+      5=>'Как тебя зовут? Напиши имя, которое я буду использовать в нашем путешествии.',
+      6=>'Очень приятно, ${s.name}! Теперь мы знакомы. Смотри, пока ты спал, я нашёл кое-что необычное возле тропы.',
+      7=>'Это яйцо! Кажется, внутри кто-то есть. Давай осторожно проведём пальцем по скорлупе несколько раз и поможем ему появиться.',
+      12=>'Ух ты! Это Сумрак! Теперь у тебя есть настоящий спутник. Он останется с тобой в долине и будет сопровождать тебя в путешествии.',
+      13=>'Заботься о Сумраке и играй вместе с ним: так он получает опыт и растёт. А когда придёт время, ты сможешь открыть новые формы с помощью камня эволюции.',
+      14=>'На главном экране нажми «Начать игру», чтобы открыть Путь. Там выбирай доступное испытание на острове. Пройди четыре узла, и откроется следующий остров. За каждый пройденный уровень ты получишь алмаз. Готов? Тогда в путь!',
       _=>'',
     };
-    final face=step==3?'nova_thinking':step==8 || step==12?'nova_surprised':step==13?'nova_love':'nova_happy';
+    final face=step==1?'nova_large':step==3?'nova_thinking':step==7 || step==12?'nova_surprised':step==13?'nova_love':'nova_happy';
     return Scaffold(resizeToAvoidBottomInset:true,body:Stack(fit:StackFit.expand,children:[
       Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x110a0d28),Color(0x88201139)]))),
       if(s.particles) const SparkleField(count:12,color:Color(0xffffe8c4)),
       SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
-        AnimatedPositioned(duration:const Duration(milliseconds:600),curve:Curves.easeInOut,left:box.maxWidth*(step>=8 && step<=9 ? .54 : .08),top:box.maxHeight*.02,bottom:box.maxHeight*.30,width:box.maxWidth*.30,child:AnimatedSwitcher(duration:const Duration(milliseconds:300),child:Image.asset('assets/ui/nova/$face.png',key:ValueKey(face),fit:BoxFit.contain,alignment:Alignment.bottomCenter))),
-        if(step==8 || step==9) Positioned(right:box.maxWidth*.16,top:box.maxHeight*.26,bottom:box.maxHeight*.30,child:Image.asset('assets/pets/egg_silver_stage1.png',fit:BoxFit.contain)),
-        if(step==12 || step==13) Positioned(right:box.maxWidth*.13,top:box.maxHeight*.02,bottom:box.maxHeight*.30,child:Image.asset('assets/pets/reward/shadow_cat.png',fit:BoxFit.contain)),
-        Positioned(left:0,right:0,bottom:0,child:NovaDialogFrame(text:text,isName:step==5,name:name,error:error,onSubmit:submit,onNext:s.advancePrologue,last:step==13)),
+        Positioned(left:box.maxWidth*.08,top:box.maxHeight*.02,bottom:box.maxHeight*.26,width:box.maxWidth*.30,child:AnimatedSwitcher(duration:const Duration(milliseconds:300),child:Image.asset('assets/ui/nova/$face.png',key:ValueKey(face),fit:BoxFit.contain,alignment:Alignment.bottomCenter))),
+        if(step==7) Positioned(right:box.maxWidth*.16,top:box.maxHeight*.20,bottom:box.maxHeight*.26,child:Image.asset('assets/pets/egg_silver_stage1.png',fit:BoxFit.contain)),
+        if(step>=12 && step<=14) Positioned(right:box.maxWidth*.13,top:box.maxHeight*.02,bottom:box.maxHeight*.26,child:Image.asset('assets/pets/reward/shadow_cat.png',fit:BoxFit.contain)),
+        Positioned(left:box.maxWidth*.08,right:box.maxWidth*.08,bottom:0,child:NovaDialogFrame(text:text,isName:step==5,name:name,error:error,onSubmit:submit,onNext:s.advancePrologue,onReplay:s.sound?()=>_playVoice(step):null,last:step==14)),
       ]))),
     ]));
   }));
@@ -55,19 +115,21 @@ class _PrologueScreenState extends State<PrologueScreen> {
 
 /// Art stays proportionate, and the speaker and dialogue are real text.
 class NovaDialogFrame extends StatelessWidget {
-  const NovaDialogFrame({super.key,required this.text,required this.isName,required this.name,required this.error,required this.onSubmit,required this.onNext,this.last=false});
-  final String text;final bool isName,last;final TextEditingController name;final String? error;final VoidCallback onSubmit,onNext;
+  const NovaDialogFrame({super.key,required this.text,required this.isName,required this.name,required this.error,required this.onSubmit,required this.onNext,this.onReplay,this.last=false});
+  final String text;final bool isName,last;final TextEditingController name;final String? error;final VoidCallback onSubmit,onNext;final VoidCallback? onReplay;
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,outer){
     final width=outer.maxWidth;final height=width*270/1536;
     return SizedBox(width:width,height:height,child:Stack(children:[
       Positioned.fill(child:Image.asset('assets/ui/nova/dialog_frame.png',fit:BoxFit.contain)),
       Positioned(left:width*.12,top:height*.04,width:width*.16,height:height*.19,child:const FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text('Нова',key:ValueKey('nova-speaker'),style:TextStyle(color:Colors.white,fontFamily:'serif',fontSize:24,fontWeight:FontWeight.bold)))),
       Positioned(left:width*.12,right:width*.19,top:height*.31,bottom:height*.12,child:isName
-        ? Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(text,style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.bold)),
-            Expanded(child:TextField(key:const ValueKey('prologue-name'),controller:name,maxLength:18,textCapitalization:TextCapitalization.words,textInputAction:TextInputAction.done,onSubmitted:(_)=>onSubmit(),style:const TextStyle(color:Colors.white,fontSize:14),decoration:InputDecoration(isDense:true,counterText:'',hintText:'Имя игрока',errorText:error,contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:5)))),
+        ? Row(children:[
+            Expanded(flex:5,child:SingleChildScrollView(child:Text(text,style:const TextStyle(color:Colors.white,fontSize:13,fontWeight:FontWeight.bold)))),
+            const SizedBox(width:8),
+            Expanded(flex:6,child:TextField(key:const ValueKey('prologue-name'),controller:name,maxLength:18,textCapitalization:TextCapitalization.words,textInputAction:TextInputAction.done,onSubmitted:(_)=>onSubmit(),style:const TextStyle(color:Colors.white,fontSize:14),decoration:InputDecoration(isDense:true,counterText:'',hintText:'Имя игрока',errorText:error,contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:5)))),
           ])
-        : SingleChildScrollView(child:Text(text,key:const ValueKey('nova-dialogue'),style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w600,shadows:[Shadow(color:Colors.black,blurRadius:5)])))),
+        : SingleChildScrollView(child:Text(text,key:const ValueKey('nova-dialogue'),style:const TextStyle(color:Colors.white,fontSize:14,height:1.2,fontWeight:FontWeight.w600,shadows:[Shadow(color:Colors.black,blurRadius:5)])))),
+      if(onReplay!=null) Positioned(left:width*.28,top:0,child:IconButton(key:const ValueKey('nova-replay'),tooltip:'Повторить реплику',onPressed:onReplay,padding:EdgeInsets.zero,constraints:const BoxConstraints(minWidth:32,minHeight:32),iconSize:18,color:Colors.white,icon:const Icon(Icons.volume_up))),
       Positioned(right:width*.035,bottom:height*.11,child:TextButton(key:const ValueKey('prologue-next'),onPressed:isName?onSubmit:onNext,style:TextButton.styleFrom(foregroundColor:Colors.white,backgroundColor:const Color(0xaa432477),padding:const EdgeInsets.symmetric(horizontal:10),minimumSize:const Size(50,38)),child:Text(isName?'Продолжить':last?'В путь':'Далее',style:const TextStyle(fontSize:12,fontWeight:FontWeight.bold)))),
     ]));
   });
@@ -113,18 +175,20 @@ class _WakeSceneState extends State<WakeScene> with SingleTickerProviderStateMix
   }
   @override Widget build(BuildContext context)=>Scaffold(body:AnimatedBuilder(animation:motion,builder:(context,_){
     final t=motion.value;final open=opening(t);
-    final blur=(8*(1-((t-.30)/.24).clamp(0.0,1.0))).toDouble();
-    final visible=(t>=.16 && t<.74);final robotOpacity=visible?(t<.66?1.0:((.74-t)/.08).clamp(0.0,1.0).toDouble()):0.0;
-    final retreat=((t-.50)/.16).clamp(0.0,1.0).toDouble();
+    // Both the world and Nova begin out of focus; clarity returns gradually.
+    final blur=(16*(1-((t-.24)/.48).clamp(0.0,1.0))).toDouble();
+    final retreat=((t-.50)/.18).clamp(0.0,1.0).toDouble();
     final caption=t<.17?'Эй… Ты меня слышишь?':t>=.20 && t<.34?'О! Кажется, получилось!':t>=.50 && t<.64?'Ну вот! Добро пожаловать!':'';
     return Stack(fit:StackFit.expand,children:[
-      Transform.scale(scale:1.17-.17*t,alignment:Alignment.bottomCenter,child:ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:blur,sigmaY:blur),child:FittedBox(fit:BoxFit.cover,child:SizedBox(width:1376,height:768,child:Stack(fit:StackFit.expand,children:[
-        Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
-        IgnorePointer(child:CustomPaint(painter:_WaterfallPainter(motion))),
-      ]))))),
-      if(widget.particles && t>.55) const SparkleField(count:14,color:Color(0xffffeac4)),
-      if(t>.58) IgnorePointer(child:CustomPaint(painter:_BirdPainter(motion))),
-      Align(alignment:Alignment(.12+.35*retreat,.62),child:Opacity(opacity:robotOpacity,child:Transform.rotate(angle:math.sin(t*math.pi*4)*.04,child:FractionallySizedBox(widthFactor:.54-.22*retreat,heightFactor:.88-.34*retreat,child:Image.asset('assets/ui/nova/nova_large.png',fit:BoxFit.contain))))),
+      ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:blur,sigmaY:blur),child:Stack(fit:StackFit.expand,children:[
+        Transform.scale(scale:1.09-.09*t,alignment:Alignment.bottomCenter,child:FittedBox(fit:BoxFit.cover,child:SizedBox(width:1376,height:768,child:Stack(fit:StackFit.expand,children:[
+          Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
+          IgnorePointer(child:CustomPaint(painter:_WaterfallPainter(motion))),
+        ])))),
+        if(widget.particles && t>.55) const SparkleField(count:14,color:Color(0xffffeac4)),
+        if(t>.58) IgnorePointer(child:CustomPaint(painter:_BirdPainter(motion))),
+        Align(alignment:Alignment(-.65-.13*retreat,-.25),child:Transform.rotate(angle:math.sin(t*math.pi*3)*.012,child:FractionallySizedBox(widthFactor:.46-.14*retreat,heightFactor:.78-.24*retreat,child:Image.asset('assets/ui/nova/nova_large.png',fit:BoxFit.contain)))),
+      ])),
       IgnorePointer(child:CustomPaint(painter:_EyelidPainter(open))),
       if(caption.isNotEmpty) Positioned(left:20,right:20,bottom:18,child:Text(caption,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w600,shadows:[Shadow(color:Colors.black,blurRadius:8),Shadow(color:Colors.black,blurRadius:3)]))),
     ]);
@@ -133,8 +197,15 @@ class _WakeSceneState extends State<WakeScene> with SingleTickerProviderStateMix
 class _EyelidPainter extends CustomPainter {
   _EyelidPainter(this.open);final double open;
   @override void paint(Canvas canvas,Size size){
-    final h=size.height*(1-open)/2;final paint=Paint()..color=Colors.black;
-    canvas.drawRect(Rect.fromLTWH(0,0,size.width,h),paint);canvas.drawRect(Rect.fromLTWH(0,size.height-h,size.width,h),paint);
+    final paint=Paint()..color=Colors.black;
+    final centre=size.height*(1-open)/2;
+    final edge=size.height*(1-open*(.2+.8*open))/2;
+    // Curved upper and lower eyelids meet at the edges like an eye opening.
+    final top=Path()..moveTo(0,0)..lineTo(size.width,0)..lineTo(size.width,edge)
+      ..quadraticBezierTo(size.width/2,2*centre-edge,0,edge)..close();
+    final bottom=Path()..moveTo(0,size.height)..lineTo(size.width,size.height)..lineTo(size.width,size.height-edge)
+      ..quadraticBezierTo(size.width/2,size.height-(2*centre-edge),0,size.height-edge)..close();
+    canvas.drawPath(top,paint);canvas.drawPath(bottom,paint);
   }
   @override bool shouldRepaint(covariant _EyelidPainter old)=>old.open!=open;
 }
