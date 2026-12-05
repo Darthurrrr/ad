@@ -18,7 +18,7 @@ void main(){
     expect(find.text('Тестовые алмазы'),findsNothing);
     await tester.enterText(find.byKey(const ValueKey('promo-input')),'1000');await tester.tap(find.byKey(const ValueKey('promo-submit')));await tester.pump();expect(s.gems,1060);
     await tester.ensureVisible(find.text('Обменять'));await tester.pump();
-    await tester.tap(find.text('Обменять'));await tester.pump();expect(s.gems,1050);expect(s.coins,220);
+    await tester.tap(find.text('Обменять'));await tester.pump();expect(s.gems,1059);expect(s.coins,220);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

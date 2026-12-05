@@ -13,7 +13,7 @@ class _ShopScreenState extends State<ShopScreen> {
   String error='';
   final promo=TextEditingController();
   @override void dispose(){promo.dispose();super.dispose();}
-  void action(bool ok){setState(()=>error=ok?'':'Недостаточно алмазов.');}
+  void action(bool ok,{bool coins=false}){setState(()=>error=ok?'':coins?'Недостаточно монет.':'Недостаточно алмазов.');}
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_){
     final s=widget.state;
     Widget item(Widget icon,String title,String subtitle,String actionText,VoidCallback action)=>Container(
@@ -35,12 +35,12 @@ class _ShopScreenState extends State<ShopScreen> {
             const SizedBox(height:8),
             if(tab==0) ...[
               item(Image.asset('assets/ui/summon/egg.png',fit:BoxFit.contain),'Серебряное яйцо','Может улучшиться до мифического','60 ♦',()=>action(s.buyEgg())),
-              item(const Icon(Icons.ac_unit,color:Colors.cyanAccent),'Заморозка серии','Защищает один пропущенный день','40 ♦',()=>action(s.buyItem('streakFreeze',40))),
-              for(final e in [('xp15','Ускоритель ×1,5',40),('xp2','Ускоритель ×2',70),('xp3','Ускоритель ×3',120)]) item(const Icon(Icons.bolt,color:ValleyColors.gold),e.$2,'Опыт игрока и питомца · 1 час','${e.$3} ♦',()=>action(s.buyItem(e.$1,e.$3))),
+              item(const Icon(Icons.ac_unit,color:Colors.cyanAccent),'Заморозка серии','Защищает один пропущенный день','4000 монет',()=>action(s.buyItem('streakFreeze',4000,coinsCurrency:true),coins:true)),
+              for(final e in [('xp15','Ускоритель ×1,5',4000),('xp2','Ускоритель ×2',7000),('xp3','Ускоритель ×3',12000)]) item(const Icon(Icons.bolt,color:ValleyColors.gold),e.$2,'Опыт игрока и питомца · 1 час','${e.$3} монет',()=>action(s.buyItem(e.$1,e.$3,coinsCurrency:true),coins:true)),
             ] else ...[
               Row(children:[Expanded(child:TextField(key:const ValueKey('promo-input'),controller:promo,decoration:const InputDecoration(labelText:'Промокод'),onSubmitted:(_)=>setState(()=>error=s.redeemPromo(promo.text)))),const SizedBox(width:8),FilledButton(key:const ValueKey('promo-submit'),onPressed:()=>setState(()=>error=s.redeemPromo(promo.text)),child:const Text('Применить'))]),
               const SizedBox(height:8),
-              item(const Icon(Icons.swap_horiz,color:ValleyColors.gold),'Обмен алмазов','10 алмазов → 100 монет','Обменять',()=>action(s.exchangeGemsForCoins())),
+              item(const Icon(Icons.swap_horiz,color:ValleyColors.gold),'Обмен алмазов','1 алмаз → 100 монет','Обменять',()=>action(s.exchangeGemsForCoins())),
             ],
           ]))),
         ])),
