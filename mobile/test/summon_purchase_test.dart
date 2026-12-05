@@ -40,14 +40,17 @@ void main(){
     String imagePath(int index)=>(tester.widget<Image>(find.byKey(ValueKey('banner-selector-art-$index'))).image as AssetImage).assetName;
     expect(imagePath(2),'assets/ui/summon/selector_active.png');
     expect(imagePath(0),'assets/ui/summon/selector_idle.png');
-    expect(find.text('Событие · Стелла'),findsNothing);expect(find.text('Стелла'),findsOneWidget);
-    final title=tester.widget<Text>(find.text('Стелла'));expect(title.style!.fontStyle,FontStyle.italic);
+    expect(find.text('Событие · Стелла'),findsNothing);
+    final title=tester.widget<Text>(find.byKey(const ValueKey('banner-printed-2')));expect(title.data,'Стелла');expect(title.style!.fontStyle,isNot(FontStyle.italic));
+    final script=tester.widget<Text>(find.byKey(const ValueKey('banner-handwriting-2')));expect(script.data,'Стелла');expect(script.style!.fontStyle,FontStyle.italic);expect(script.style!.color!.a,lessThan(title.style!.color!.a));
     for(var i=0;i<3;i++) {
       expect(tester.widget<Image>(find.byKey(ValueKey('banner-selector-art-$i'))).fit,BoxFit.contain);
       expect(find.descendant(of:find.byKey(ValueKey(i==2?'banner-special':i==0?'banner-classic':'banner-fenrir')),matching:find.byType(ClipRRect)),findsNothing);
     }
     final border=tester.widget<DecoratedBox>(find.byKey(const ValueKey('summon-banner-border')));
     expect(((border.decoration as BoxDecoration).border! as Border).top.color,const Color(0xffdbc2ff));
+    expect((border.decoration as BoxDecoration).borderRadius,BorderRadius.circular(16));
+    expect(find.ancestor(of:find.byKey(const ValueKey('summon-banner-border')),matching:find.byType(ClipRRect)),findsNothing);
     expect(tester.widget<Text>(find.byKey(const ValueKey('banner-countdown'))).style!.color,const Color(0xffdbc2ff));
     final titlePos=tester.getCenter(find.text('Призыв'));final resourcesPos=tester.getCenter(find.byKey(const ValueKey('summon-resources')));
     expect(resourcesPos.dx,greaterThan(titlePos.dx));expect(resourcesPos.dx,lessThan(450));
@@ -68,6 +71,12 @@ void main(){
         final image=tester.widget<Image>(finder);
         expect(bounds.width/bounds.height,closeTo(2,.001));
         expect(image.fit,BoxFit.contain);
+        final frame=tester.getRect(find.byKey(const ValueKey('summon-banner-border')));
+        final artwork=tester.getRect(finder);
+        expect(artwork.left-frame.left,greaterThanOrEqualTo(7));
+        expect(artwork.top-frame.top,greaterThanOrEqualTo(7));
+        expect(frame.right-artwork.right,greaterThanOrEqualTo(7));
+        expect(frame.bottom-artwork.bottom,greaterThanOrEqualTo(7));
         expect(tester.takeException(),isNull);
       }
       await tester.pumpWidget(const SizedBox.shrink());
@@ -89,10 +98,10 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:SummonScreen(state:s,play:(_){},now:()=>time)));await tester.pump();
     time=DateTime.utc(2026,12,6,3);await tester.pump(const Duration(seconds:15));
     expect((tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art'))).image as AssetImage).assetName,'assets/backgrounds/daffnia_banner.png');
-    expect(find.text('Даффния'),findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('banner-printed-2'))).data,'Даффния');
     time=DateTime.utc(2026,12,13,3);await tester.pump(const Duration(seconds:15));
     expect((tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art'))).image as AssetImage).assetName,'assets/backgrounds/leviathan_banner.png');
-    expect(find.text('Левиафан'),findsOneWidget);expect(find.byKey(const ValueKey('banner-countdown')),findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('banner-printed-2'))).data,'Левиафан');expect(find.byKey(const ValueKey('banner-countdown')),findsOneWidget);
     expect(s.gems,300);expect(s.eggs,0);expect(s.summonRemaining,0);
     await tester.pumpWidget(const SizedBox.shrink());
   });

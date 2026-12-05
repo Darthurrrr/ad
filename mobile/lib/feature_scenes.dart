@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
+import 'checkin_event_screen.dart';
 import 'effects.dart';
 import 'games.dart';
 import 'model.dart';
@@ -74,13 +75,14 @@ class _FestivalScreenState extends State<FestivalScreen> {
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_){
     final time=now;final festival=FestivalWindow(time);final count=math.min(3,widget.state.festivalGames(time));final claimed=widget.state.festivalClaimed==festival.key;
     final weekly=math.min(5,widget.state.weeklyGames(time));
+    if(selectedEvent==2) return CheckinEventScreen(state:widget.state,now:time,play:widget.play,onSelectEvent:(index)=>setState(()=>selectedEvent=index));
     return FeatureScene(art:'assets/backgrounds/festival_scene.jpg',heroAsset:widget.state.pet.image(widget.state.stage),title:'СОБЫТИЯ',particles:widget.state.particles,trailing:_SceneBadge(selectedEvent==1?'ЕЖЕНЕДЕЛЬНО':festival.active?'ИДЁТ СЕЙЧАС':'ОЖИДАНИЕ'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Wrap(spacing:6,runSpacing:6,children:[
-        for(final e in [(0,'Лунный фестиваль','festival_scene'),(1,'Звёздная неделя','training_art')])
-          Semantics(button:true,selected:selectedEvent==e.$1,label:e.$2,child:GestureDetector(key:ValueKey(e.$1==0?'event-festival':'event-weekly'),onTap:()=>setState(()=>selectedEvent=e.$1),child:SizedBox(width:145,height:68,child:Stack(fit:StackFit.expand,children:[
-            Image.asset('assets/backgrounds/${e.$3}.jpg',fit:BoxFit.cover),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.bottomCenter,end:Alignment.topCenter,colors:[Color(0xee170d2d),Color(0x33201437)]))),if(selectedEvent==e.$1) const Positioned(top:6,left:6,child:Icon(Icons.check_circle,color:Color(0xffffd99c),size:17)),Align(alignment:Alignment.bottomLeft,child:Padding(padding:const EdgeInsets.all(6),child:Text(e.$2,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:4)])))),
-            IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:selectedEvent==e.$1?const Color(0xffffd99c):ValleyColors.border,width:selectedEvent==e.$1?2:1)))),
-          ])))),
+        for(final e in [(0,'Лунный фестиваль','assets/backgrounds/festival_scene.jpg'),(1,'Звёздная неделя','assets/backgrounds/training_art.jpg'),(2,'Семь подарков','assets/backgrounds/prologue_world.png')])
+          Semantics(button:true,selected:selectedEvent==e.$1,label:e.$2,child:GestureDetector(key:ValueKey(e.$1==0?'event-festival':e.$1==1?'event-weekly':'event-checkin'),onTap:()=>setState(()=>selectedEvent=e.$1),child:SizedBox(width:145,height:68,child:RoundedGameFrame(radius:10,color:selectedEvent==e.$1?const Color(0xffffd99c):ValleyColors.border,borderWidth:selectedEvent==e.$1?2:1,child:Stack(fit:StackFit.expand,children:[
+            Image.asset(e.$3,fit:BoxFit.cover),const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.bottomCenter,end:Alignment.topCenter,colors:[Color(0xee170d2d),Color(0x33201437)]))),if(selectedEvent==e.$1) const Positioned(top:6,left:6,child:Icon(Icons.check_circle,color:Color(0xffffd99c),size:17)),Align(alignment:Alignment.bottomLeft,child:Padding(padding:const EdgeInsets.all(6),child:Text(e.$2,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:4)])))),
+            if(e.$1==2 && widget.state.canClaimCheckin(time)) const Positioned(right:5,top:4,child:CircleAvatar(radius:8,backgroundColor:Colors.red,child:Text('!',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold)))),
+          ]))))),
       ]),const SizedBox(height:8),
       if(selectedEvent==0) ...[
         const _SceneBadge('✦  ЛУННЫЙ ФЕСТИВАЛЬ',color:Color(0xffffdfa0)),const SizedBox(height:8),
@@ -130,20 +132,37 @@ class _SummonScreenState extends State<SummonScreen> {
     Text('Открыто: классический ${state.classicHatches}, событие ${state.eventHatches}.'),
     for(var i=0;i<eggSkins.length;i++) Padding(padding:const EdgeInsets.symmetric(vertical:5),child:Row(children:[Image.asset('assets/pets/egg_${eggSkins[i]}_stage1.png',width:38,height:38,fit:BoxFit.contain),const SizedBox(width:10),Expanded(child:Text('${rarityNames[eggRarities[i]]} · ${eggActions[i]} ударов')),Text(i==4?'Финал':'${eggChances[i]}% выше',style:const TextStyle(color:ValleyColors.gold))])),
   ])));
-  void history()=>showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'История призыва',child:state.summonHistory.isEmpty?const Text('Здесь появятся последние призывы.'):Column(children:[
+  Widget historyCounter(String title,int count,Key key)=>Container(
+    key:key,margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(10),
+    decoration:BoxDecoration(color:const Color(0xbb312244),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xffa68acf))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(title,style:const TextStyle(color:ValleyColors.gold,fontWeight:FontWeight.w800,fontSize:15)),
+      Text('Открыто яиц: $count',style:const TextStyle(fontWeight:FontWeight.bold)),
+      Text('До эпического или выше: ${hatchesUntilGuarantee(count,10)}',style:const TextStyle(fontSize:13)),
+      Text('До легендарного или выше: ${hatchesUntilGuarantee(count,50)}',style:const TextStyle(fontSize:13)),
+    ]),
+  );
+  void history()=>showDialog<void>(context:context,builder:(_)=>AnimatedBuilder(animation:state,builder:(context,_)=>ValleyDialog(title:'История призыва',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    historyCounter('Классический · Кицунэ и Фенрир',state.classicHatches,const ValueKey('history-classic-counter')),
+    historyCounter('Событийный',state.eventHatches,const ValueKey('history-event-counter')),
+    const Text('Гаранты срабатывают на каждом 10-м и 50-м яйце и не сбрасываются после редкого выпадения.',style:TextStyle(fontSize:12,color:ValleyColors.muted)),
+    const SizedBox(height:8),
+    const Text('Последние призывы',style:TextStyle(color:ValleyColors.gold,fontWeight:FontWeight.bold)),
+    const Text('Хранятся последние 30 записей; счётчики сохраняются отдельно. В старых сохранениях отсчёт начался с появления гарантов.',style:TextStyle(fontSize:11,color:ValleyColors.muted)),
+    if(state.summonHistory.isEmpty) const Padding(padding:EdgeInsets.symmetric(vertical:8),child:Text('Здесь появятся последние призывы.')),
     for(final h in state.summonHistory) Builder(builder:(context){
       final id=h['pet'] as String? ?? '';final found=pets.where((p)=>p.id==id);final name=found.isEmpty?'Удалённый дух':found.first.name;
-      final time=DateTime.tryParse(h['time'] as String? ?? '');
-      return ListTile(leading:found.isEmpty?const Icon(Icons.auto_awesome):Image.asset(found.first.image(),width:45,height:45,fit:BoxFit.contain),title:Text(name),subtitle:Text('${h['banner']==''?'Классический':'Событие'} · ${time==null?'':time.toString().substring(0,16)}'),trailing:Text(h['isNew']==true?'Новый':'+${h['gems']} алмазов'));
+      final time=DateTime.tryParse(h['time'] as String? ?? '');final banner=h['banner'] as String? ?? '';
+      return ListTile(leading:found.isEmpty?const Icon(Icons.auto_awesome):Image.asset(found.first.image(),width:45,height:45,fit:BoxFit.contain),title:Text(name),subtitle:Text('${banner.isEmpty?'Классический':'Событие'} · ${time==null?'':time.toString().substring(0,16)}'),trailing:Text(h['isNew']==true?'Новый':'+${h['gems']} алмазов'));
     }),
-  ])));
+  ]))));
   void notify(String text)=>showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'Призыв',child:Text(text)));
   Future<bool> confirmPurchase(int count,int missing) async {
     final cost=missing*eggPrice;
     return await showDialog<bool>(context:context,builder:(dialogContext)=>AnimatedBuilder(animation:state,builder:(context,_){
       final affordable=state.gems>=cost;
-      return Dialog(backgroundColor:Colors.transparent,insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:Container(
-        clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),border:Border.all(color:const Color(0xffe9c99d),width:2),boxShadow:const [BoxShadow(color:Colors.black54,blurRadius:20)]),
+      return Dialog(backgroundColor:Colors.transparent,insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:RoundedGameFrame(
+        radius:24,color:const Color(0xffe9c99d),borderWidth:2,shadows:const [BoxShadow(color:Colors.black54,blurRadius:20)],
         child:Stack(children:[Positioned.fill(child:Image.asset('assets/backgrounds/summon_hall.jpg',fit:BoxFit.cover)),Positioned.fill(child:ColoredBox(color:const Color(0xe51e1038))),
           Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
             const Text('Пробудить духов?',style:TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w900)),
@@ -186,7 +205,10 @@ class _SummonScreenState extends State<SummonScreen> {
     final active=selected==index;
     return Semantics(button:true,selected:active,label:title,child:GestureDetector(key:key,behavior:HitTestBehavior.opaque,onTap:()=>setState(()=>selected=index),child:AspectRatio(aspectRatio:2.7,child:Stack(fit:StackFit.expand,children:[
       Image.asset('assets/ui/summon/${active?'selector_active':'selector_idle'}.png',key:ValueKey('banner-selector-art-$index'),fit:BoxFit.contain),
-      Center(child:FractionallySizedBox(widthFactor:.62,child:FittedBox(fit:BoxFit.scaleDown,child:Text(title,maxLines:1,style:const TextStyle(fontFamily:'serif',fontStyle:FontStyle.italic,color:Colors.white,fontSize:19,fontWeight:FontWeight.w600,shadows:[Shadow(color:Colors.black,blurRadius:5),Shadow(color:Colors.black,blurRadius:2)]))))),
+      Center(child:FractionallySizedBox(widthFactor:.64,child:FittedBox(fit:BoxFit.scaleDown,child:Stack(clipBehavior:Clip.none,alignment:Alignment.center,children:[
+        Transform.translate(offset:const Offset(0,-5),child:Transform.scale(scale:1.07,child:ExcludeSemantics(child:Text(title,key:ValueKey('banner-handwriting-$index'),maxLines:1,style:const TextStyle(fontFamily:'cursive',fontStyle:FontStyle.italic,color:Color(0x38f8dfed),fontSize:19,fontWeight:FontWeight.w400))))),
+        Text(title,key:ValueKey('banner-printed-$index'),maxLines:1,style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w800,shadows:[Shadow(color:Colors.black,blurRadius:5),Shadow(color:Colors.black,blurRadius:2)])),
+      ])))),
     ]))));
   }
   Widget resources()=>Container(key:const ValueKey('summon-resources'),padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),decoration:BoxDecoration(color:const Color(0xb62a184d),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xffae8fdc))),child:Row(mainAxisSize:MainAxisSize.min,children:[
@@ -212,17 +234,17 @@ class _SummonScreenState extends State<SummonScreen> {
               selector(key:const ValueKey('banner-fenrir'),title:'Фенрир',index:1),
             ]))),
             const SizedBox(width:8),
-            Expanded(child:Center(child:AspectRatio(aspectRatio:summonBannerAspectRatio,child:DecoratedBox(
-              decoration:const BoxDecoration(boxShadow:[BoxShadow(color:Colors.black87,blurRadius:12,offset:Offset(0,5))]),
+            Expanded(child:Center(child:AspectRatio(aspectRatio:summonBannerAspectRatio,child:RoundedGameFrame(
+              radius:16,color:const Color(0xffdbc2ff),borderWidth:2,borderKey:const ValueKey('summon-banner-border'),shadows:const [BoxShadow(color:Colors.black87,blurRadius:12,offset:Offset(0,5))],
               child:Stack(fit:StackFit.expand,children:[
-                if(selected!=2 || available) Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.contain)
+                const ColoredBox(color:Color(0xff241636)),
+                if(selected!=2 || available) Padding(padding:const EdgeInsets.all(7),child:Center(child:AspectRatio(aspectRatio:summonBannerAspectRatio,child:Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.contain))))
                 else Container(key:const ValueKey('event-empty'),color:const Color(0xdd28183e),child:const Center(child:Text('НОВЫЙ ГЕРОЙ ГОТОВИТСЯ',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)))),
                 const IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(radius:.92,colors:[Colors.transparent,Color(0x00200830),Color(0x88200830)],stops:[0,.68,1])))),
                 if(selected==2 && available) ...[
                   const Positioned(left:0,right:0,bottom:0,height:34,child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xdd120920)]))))),
                   Positioned(left:9,bottom:5,child:Text('Смена через ${festivalCountdown(state.eventDeadlineAt(now)!.difference(now.toUtc()))} · 06:00 МСК',key:const ValueKey('banner-countdown'),style:const TextStyle(color:Color(0xffdbc2ff),fontSize:10,fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:5),Shadow(color:Colors.black,blurRadius:3)]))),
                 ],
-                IgnorePointer(child:DecoratedBox(key:const ValueKey('summon-banner-border'),decoration:BoxDecoration(border:Border.all(color:const Color(0xffdbc2ff),width:2)))),
               ]),
             )))),
           ])),
