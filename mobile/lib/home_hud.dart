@@ -66,10 +66,10 @@ class HomeSummonBanner extends StatelessWidget {
   final String featured;final double width;final VoidCallback onTap;
   @override Widget build(BuildContext context)=>Semantics(button:true,label:'Открыть призыв, герой события ${pets.firstWhere((p)=>p.id==featured).name}',child:GestureDetector(onTap:onTap,child:SizedBox(width:width,height:width*290/685,child:featured=='stella'
     ? Image.asset('${_homeArt}event_banner.png',fit:BoxFit.contain)
-    : Padding(padding:const EdgeInsets.all(3),child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
-        Image.asset('assets/backgrounds/${featured}_banner.jpg',fit:BoxFit.cover),
+    : Padding(padding:const EdgeInsets.all(3),child:Stack(fit:StackFit.expand,children:[
+        Image.asset('assets/backgrounds/${featured}_banner.png',fit:BoxFit.contain),
         Positioned(left:4,top:4,child:Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:3),decoration:BoxDecoration(color:const Color(0xdd2b164a),borderRadius:BorderRadius.circular(10)),child:Text('Событие · ${pets.firstWhere((p)=>p.id==featured).name}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.bold)))),
-        Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:const Color(0xffe7b8fa),width:2),borderRadius:BorderRadius.circular(14))))),
-      ]))),
+        Positioned.fill(child:IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:const Color(0xffdbc2ff),width:2))))),
+      ])),
   )));
 }

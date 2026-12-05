@@ -30,7 +30,7 @@ void main(){
   testWidgets('new summon art remains a working entrance and settings retain tooltip', (tester) async {
     await showHome(tester);
     expect(find.byTooltip('Настройки'),findsOneWidget);
-    await tester.tap(find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='home/event_banner.png'));await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    await tester.tap(find.byKey(const ValueKey('home-event-entry')));await tester.pump();await tester.pump(const Duration(milliseconds:400));
     expect(find.byType(SummonScreen),findsOneWidget);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -24,16 +24,16 @@ void main(){
     await Future<void>.delayed(Duration.zero);s=ValleyState(prefs)..load();
     expect(s.classicHatches,50);expect(s.eventHatches,50);
   });
-  test('event deadline is persisted and expires at 06 Moscow',() async {
-    final prefs=await SharedPreferences.getInstance();var s=ValleyState(prefs);
-    s.ensureEventBannerDeadline(DateTime.utc(2026,12,3,12));
-    expect(s.eventDeadline,DateTime.utc(2026,12,6,3));
-    expect(s.eventAvailable(DateTime.utc(2026,12,6,2,59)),true);
-    expect(s.eventHero(DateTime.utc(2026,12,6,3)),'daffnia');
-    expect(s.eventDeadlineAt(DateTime.utc(2026,12,6,3)),DateTime.utc(2026,12,13,3));
-    expect(s.eventAvailable(DateTime.utc(2026,12,13,3)),false);
-    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs)..load();
-    s.ensureEventBannerDeadline(DateTime.utc(2026,12,8));expect(s.eventHero(DateTime.utc(2026,12,8)),'daffnia');
+  test('weekly event cycle is shared and changes at Sunday 06 Moscow',() async {
+    final prefs=await SharedPreferences.getInstance();
+    final first=ValleyState(prefs);final second=ValleyState(prefs)..eventBannerUntil='2025-01-01T03:00:00Z';
+    final dates=[DateTime.utc(2026,12,6,2,59),DateTime.utc(2026,12,6,3),DateTime.utc(2026,12,13,3),DateTime.utc(2026,12,20,3),DateTime.utc(2026,12,27,3)];
+    expect(dates.map(first.eventHero).toList(),['stella','daffnia','leviathan','stella','daffnia']);
+    expect(dates.map(second.eventHero).toList(),dates.map(first.eventHero).toList());
+    expect(first.eventDeadlineAt(dates[1]),DateTime.utc(2026,12,13,3));
+    expect(first.eventHero(DateTime.parse('2026-12-06T06:00:00+03:00')),'daffnia');
+    first.eggs=5;expect(first.startSummonBatch(5,featured:'stella'),true);
+    expect(first.eventHero(dates[2]),'leviathan');expect(first.summonFeatured,'stella');expect(first.summonRemaining,5);
   });
   test('old route progress is not rewarded retroactively; new milestone is once only',() async {
     final prefs=await SharedPreferences.getInstance();
