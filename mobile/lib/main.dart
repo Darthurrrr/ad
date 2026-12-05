@@ -18,6 +18,7 @@ import 'shop_screen.dart';
 import 'mail_screen.dart';
 import 'section_screen.dart';
 import 'registration_screen.dart';
+import 'prologue_screen.dart';
 import 'feature_scenes.dart';
 import 'loading_screen.dart';
 import 'music_controller.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
   final state=ValleyState(await SharedPreferences.getInstance())..load();
   state.ensureEventBannerDeadline(DateTime.now());
+  if(!state.prologueComplete && !state.legacyRegistration) state.startPrologue();
   runApp(ValleyApp(state: state));
 }
 
@@ -96,7 +98,7 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
     syncMusic();
   }
   @override void dispose(){disposed=true; _duckFallback?.cancel(); _effectDone?.cancel(); WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); music.dispose(); effect.dispose(); hatchEffect.dispose(); super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles) : (s.profileRegistered ? Home(s:s, play:play) : RegistrationScreen(state:s))));
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles) : (s.legacyRegistration && !s.profileRegistered ? RegistrationScreen(state:s) : (s.prologueComplete || s.legacyRegistration ? Home(s:s, play:play) : PrologueScreen(state:s,play:play)))));
 }
 
 class Home extends StatefulWidget {

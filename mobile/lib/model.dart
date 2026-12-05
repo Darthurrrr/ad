@@ -183,6 +183,35 @@ class ValleyState extends ChangeNotifier {
     return code=='1000'?'Получено 1000 алмазов':'Даффния получила 99 уровень';
   }
   bool profileRegistered = false;
+  bool prologueStarted=false, prologueComplete=false, legacyRegistration=false;
+  int prologueStep=0;
+  void startPrologue() {
+    if(prologueComplete || prologueStarted || legacyRegistration) return;
+    prologueStarted=true;
+    // Only brand-new or explicitly reset profiles enter this flow.
+    owned.remove('shadow_cat');progress.remove('shadow_cat');
+    update();
+  }
+  void finishWake() {if(!prologueComplete && prologueStep==0){prologueStep=1;update();}}
+  bool enterPrologueName(String value) {
+    final trimmed=value.trim();if(prologueStep!=5 || trimmed.isEmpty) return false;
+    name=trimmed;profileRegistered=true;prologueStep=6;update();return true;
+  }
+  void advancePrologue() {
+    if(prologueComplete) return;
+    if((prologueStep>=1 && prologueStep<5) || (prologueStep>=6 && prologueStep<9) || prologueStep==11 || prologueStep==12) {prologueStep++;update();return;}
+    if(prologueStep==9) {eggs++;tier=0;hits=0;prologueStep=10;update();return;}
+    if(prologueStep==13) {prologueComplete=true;profileRegistered=true;update();}
+  }
+  HatchResult? hitStarterEgg() {
+    if(prologueComplete || prologueStep!=10 || eggs<1) return null;
+    hits++;
+    if(hits<eggActions[0]) {update();return null;}
+    final first=!owned.contains('shadow_cat');
+    if(first) {owned.add('shadow_cat');progress['shadow_cat']={'level':1,'xp':0,'stage':0};}
+    activePet='shadow_cat';eggs--;tier=0;hits=0;prologueStep=11;update();
+    return HatchResult(pets.firstWhere((p)=>p.id=='shadow_cat'),first,0);
+  }
   int journeyCompleted = 0;
   bool journeyChestClaimed = false;
   int loginStreak = 0;
@@ -259,6 +288,9 @@ class ValleyState extends ChangeNotifier {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       // Existing saves predate registration and keep their profile unchanged.
       profileRegistered=m['profileRegistered']??true;
+      legacyRegistration=m['legacyRegistration'] as bool? ?? (!m.containsKey('prologueStarted') && !profileRegistered);
+      prologueStarted=m['prologueStarted'] as bool? ?? false;prologueComplete=m['prologueComplete'] as bool? ?? profileRegistered;
+      prologueStep=((m['prologueStep'] as int?)??0).clamp(0,13).toInt();
       journeyCompleted=((m['journeyCompleted'] as int?)??0).clamp(0,1000000).toInt();
       journeyChestClaimed=m['journeyChestClaimed']??false;
       journeyRewardBaseline=((m['journeyRewardBaseline'] as int?) ?? (journeyCompleted~/5)*5).clamp(0,1000000).toInt();
@@ -281,8 +313,8 @@ class ValleyState extends ChangeNotifier {
       for(final id in oldOwned.toSet()) { gems+=removedPetCompensation[id] ?? 0; }
       owned=oldOwned.where((id)=>pets.any((p)=>p.id==id)).toList();
       if(avatar=='assets/ui/01_avatar.png' || removedPetCompensation.keys.any((id)=>avatar.startsWith('assets/pets/${id}_'))) avatar='assets/streak/main_avatar.png';
-      if (owned.isEmpty) owned=['shadow_cat'];
-      if (!owned.contains(activePet)) activePet=owned.first;
+      if (owned.isEmpty && (!prologueStarted || prologueComplete)) owned=['shadow_cat'];
+      if (owned.isNotEmpty && !owned.contains(activePet)) activePet=owned.first;
       progress=Map<String,dynamic>.from(m['progress']??progress); for(final id in removedPetCompensation.keys) {progress.remove(id);}
       summonRemaining=((m['summonRemaining'] as int?)??0).clamp(0,eggs.clamp(0,5)).toInt();
       summonFeatured=featuredPets.contains(m['summonFeatured']) ? m['summonFeatured'] as String : '';
@@ -309,7 +341,7 @@ class ValleyState extends ChangeNotifier {
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -318,7 +350,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}

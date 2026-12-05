@@ -27,5 +27,6 @@ flutter:
     - assets/ui/
     - assets/ui/home/
     - assets/ui/summon/
+    - assets/ui/nova/
     - assets/streak/
     - assets/audio/
