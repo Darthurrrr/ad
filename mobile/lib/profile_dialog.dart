@@ -15,8 +15,8 @@ class _ProfileDialogState extends State<ProfileDialog> {
   @override void dispose(){name.dispose();super.dispose();}
   @override Widget build(BuildContext context) {
     final choices=['assets/streak/main_avatar.png',...pets.where((p)=>widget.state.owned.contains(p.id)).map((p)=>p.image())];
-    return Dialog(backgroundColor:Colors.transparent,insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:780),child:Container(
-      clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),border:Border.all(color:ValleyColors.border,width:2)),
+    return Dialog(backgroundColor:Colors.transparent,insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:780),child:RoundedGameFrame(
+      radius:22,color:ValleyColors.border,borderWidth:2,
       child:Stack(children:[Positioned.fill(child:Image.asset('assets/backgrounds/collection_art.jpg',fit:BoxFit.cover)),const Positioned.fill(child:ColoredBox(color:Color(0xee211432))),
         Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
           Row(children:[const Expanded(child:Text('ПРОФИЛЬ',style:TextStyle(color:ValleyColors.gold,fontSize:20,fontWeight:FontWeight.w900))),IconButton(tooltip:'Закрыть',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),

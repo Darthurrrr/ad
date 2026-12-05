@@ -40,6 +40,14 @@ void main(){
     expect(find.byType(SidebarButton),findsNWidgets(4));expect(find.text('Путь'),findsNothing);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('events badge reflects the available login gift', (tester) async {
+    state.dailyClaimed=true;await showHome(tester);
+    final events=find.byWidgetPredicate((w)=>w is SidebarButton && w.label=='События');
+    expect(tester.widget<SidebarButton>(events).showBadge,isTrue);
+    expect(state.claimCheckin(DateTime.now()),isTrue);await tester.pump();
+    expect(tester.widget<SidebarButton>(events).showBadge,isFalse);
+    expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('start opens the journey instead of the games list', (tester) async {
     await showHome(tester);
     await tester.tap(find.byKey(const ValueKey('home-start')));await tester.pump();await tester.pump(const Duration(milliseconds:400));

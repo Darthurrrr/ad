@@ -8,9 +8,34 @@ class HighRandom implements Random {
   @override bool nextBool()=>false;
   @override double nextDouble()=>.99;
 }
+class ConstantRandom implements Random {
+  ConstantRandom(this.value);final int value;
+  @override int nextInt(int max)=>value%max;
+  @override bool nextBool()=>value.isOdd;
+  @override double nextDouble()=>value/100;
+}
+
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(()=>SharedPreferences.setMockInitialValues({}));
+  test('small increase applies at each upgrade boundary',() async {
+    expect(eggChances,[57,44,32,20,0]);
+    final prefs=await SharedPreferences.getInstance();
+    for(var tier=0;tier<4;tier++) {
+      final upgrade=ValleyState(prefs)..eggs=1..tier=tier..hits=eggActions[tier]-1;
+      expect(upgrade.hitEgg(ConstantRandom(eggChances[tier]-1)),isNull);
+      expect(upgrade.tier,tier+1);expect(upgrade.classicHatches,0);
+      final hatch=ValleyState(prefs)..eggs=1..tier=tier..hits=eggActions[tier]-1;
+      expect(hatch.hitEgg(ConstantRandom(eggChances[tier])),isNotNull);
+      expect(hatch.classicHatches,1);
+    }
+  });
+  test('remaining guarantees count the next fixed multiples, not rare drops',(){
+    for(final row in [(0,10,50),(1,9,49),(9,1,41),(10,10,40),(49,1,1),(50,10,50)]) {
+      expect(hatchesUntilGuarantee(row.$1,10),row.$2);
+      expect(hatchesUntilGuarantee(row.$1,50),row.$3);
+    }
+  });
   test('two counters and minimum rarity persist; 50 overrides 10',() async {
     final prefs=await SharedPreferences.getInstance();var s=ValleyState(prefs);
     HatchResult hatch({bool event=false,int tier=0}){

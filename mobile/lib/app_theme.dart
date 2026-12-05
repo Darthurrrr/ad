@@ -31,6 +31,19 @@ ThemeData valleyTheme() {
   );
 }
 
+/// Clip only the content; paint the complete rounded outline on top.
+class RoundedGameFrame extends StatelessWidget {
+  const RoundedGameFrame({super.key,required this.child,this.radius=16,this.color=ValleyColors.border,this.borderWidth=2,this.borderKey,this.shadows=const []});
+  final Widget child;final double radius,borderWidth;final Color color;final Key? borderKey;final List<BoxShadow> shadows;
+  @override Widget build(BuildContext context){
+    final corners=BorderRadius.circular(radius);
+    return DecoratedBox(decoration:BoxDecoration(borderRadius:corners,boxShadow:shadows),child:Stack(children:[
+      ClipRRect(borderRadius:corners,child:child),
+      Positioned.fill(child:IgnorePointer(child:DecoratedBox(key:borderKey,decoration:BoxDecoration(borderRadius:corners,border:Border.all(color:color,width:borderWidth))))),
+    ]));
+  }
+}
+
 class ValleyPanel extends StatelessWidget {
   const ValleyPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.art});
   final Widget child;

@@ -56,7 +56,11 @@ const eggSkins = ['silver', 'blue', 'purple', 'gold', 'red'];
 const eggRarities = ['common', 'rare', 'epic', 'legendary', 'mythic'];
 const eggPrice = 60;
 const eggActions = [5, 7, 10, 14, 19];
-const eggChances = [55, 42, 30, 18, 0];
+// Conditional chance to improve the shell at each completed tier, not the
+// unconditional chance of receiving a particular pet.
+const eggChances = [57, 44, 32, 20, 0];
+/// Fixed periodic guarantees; rare drops do not reset these counters.
+int hatchesUntilGuarantee(int completed, int period) => period - completed % period;
 
 
 const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
