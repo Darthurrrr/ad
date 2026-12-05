@@ -19,11 +19,18 @@ const pets = [
   Pet('rain_deer', 'Рин', 'Оленёнок дождевых озёр', 'rare', formCount:1, summonable:false),
   Pet('cloud_fox', 'Небби', 'Лисица небесных островов', 'epic'),
   Pet('aurora_stag', 'Аурия', 'Олень сияющей короны', 'legendary'),
-  Pet('sun_lion', 'Сол', 'Лев солнечного зала', 'legendary'),
+  Pet('sun_lion', 'Сол', 'Лев солнечного зала', 'rare'),
   Pet('dusk_moth', 'Селена', 'Мотылёк сумеречных созвездий', 'epic'),
   Pet('kitsune', 'Кицунэ', 'Девятихвостая хранительница', 'mythic'),
   Pet('stella', 'Стелла', 'Небесный голубь', 'mythic'),
   Pet('daffnia', 'Даффния', 'Божественная медуза', 'mythic', eventOnly:true, world:'underwater'),
+  Pet('flamme', 'Фламме', 'Дух подводного мира', 'legendary', world:'underwater'),
+  Pet('fosmerin', 'Фосмерин', 'Морской лисокот', 'epic', world:'underwater'),
+  Pet('neri', 'Нери', 'Дух морских течений', 'epic', world:'underwater'),
+  Pet('paf', 'Паф', 'Морской тюлень', 'rare', world:'underwater'),
+  Pet('marta', 'Марта', 'Маленькая медуза', 'common', world:'underwater'),
+  Pet('noctarrius', 'Ноктарриус', 'Осьминог глубоких вод', 'legendary', world:'underwater'),
+  Pet('leviathan', 'Левиафан', 'Владыка морских глубин', 'mythic', eventOnly:true, world:'underwater'),
   Pet('sakura_stag', 'Сакура', 'Дух цветущего леса', 'legendary'),
   Pet('lunar_stag', 'Лунария', 'Дух лунного леса', 'legendary'),
   Pet('fenrir', 'Фенрир', 'Волк древних рун', 'mythic'),
@@ -53,7 +60,10 @@ const eggChances = [55, 42, 30, 18, 0];
 
 
 const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
-const featuredPets = ['stella','kitsune','fenrir','daffnia'];
+const featuredPets = ['stella','kitsune','fenrir','daffnia','leviathan'];
+// A fixed shuffled order and global UTC anchor keep the offline cycle identical.
+const eventCycle = ['daffnia','leviathan','stella'];
+final eventCycleAnchor = DateTime.utc(2026,12,6,3);
 DateTime bannerWeek(DateTime now) => DateTime(now.year,now.month,now.day - now.weekday + 1);
 // Moscow is UTC+3, independent of the device's local time zone.
 DateTime nextMoscowBannerChange(DateTime now) {
@@ -84,6 +94,16 @@ String festivalCountdown(Duration remaining) {
   return '$mins мин.';
 }
 
+class SystemMail {
+  const SystemMail(this.id,this.title,this.body,this.gems);
+  final String id,title,body;final int gems;
+}
+const systemMail = [
+  SystemMail('marine_update','Обновление: подводный мир',
+    'Дорогой путешественник! В долине появились подводные питомцы: Фламме, Фосмерин, Нери, Паф, Марта, Ноктарриус и Левиафан. Даффния получила новый облик, а Сол стал редким.\n\nСобытийные мифические герои сменяются каждое воскресенье в 06:00 МСК. Обновлены баннеры, кнопки и почта; открытые формы питомцев можно выбирать. В благодарность за ожидание прими 60 алмазов!',60),
+  SystemMail('welcome','Подарок долины','Спасибо, что путешествуешь по Лунной долине! Прими небольшой подарок.',10),
+];
+
 class HatchResult {
   HatchResult(this.pet, this.isNew, this.gems);
   final Pet pet;
@@ -109,26 +129,46 @@ class ValleyState extends ChangeNotifier {
   String eventBannerUntil='';
   int journeyRewardBaseline=0;
   List<int> journeyRewardsClaimed=[];
-  void ensureEventBannerDeadline(DateTime now) {
-    if(DateTime.tryParse(eventBannerUntil)!=null) return;
-    eventBannerUntil=nextMoscowBannerChange(now).toIso8601String();update();
-  }
+  // Retained as a compatibility no-op: all profiles now share the calendar.
+  void ensureEventBannerDeadline(DateTime now) {}
   String? eventHero(DateTime now) {
-    final deadline=DateTime.tryParse(eventBannerUntil)?.toUtc();
-    if(deadline==null) return null;
-    final utc=now.toUtc();
-    if(utc.isBefore(deadline)) return 'stella';
-    if(utc.isBefore(deadline.add(const Duration(days:7)))) return 'daffnia';
-    return null;
+    final weeks=(now.toUtc().difference(eventCycleAnchor).inMilliseconds / const Duration(days:7).inMilliseconds).floor();
+    return eventCycle[weeks % eventCycle.length];
   }
-  bool eventAvailable(DateTime now) => eventHero(now)!=null;
+  bool eventAvailable(DateTime now) => true;
   DateTime? get eventDeadline=>DateTime.tryParse(eventBannerUntil)?.toUtc();
-  DateTime? eventDeadlineAt(DateTime now) {
-    final deadline=eventDeadline;
-    if(deadline==null) return null;
-    return eventHero(now)=='daffnia' ? deadline.add(const Duration(days:7)) : deadline;
-  }
+  DateTime? eventDeadlineAt(DateTime now) => nextMoscowBannerChange(now);
   List<String> redeemedPromos=[];
+  List<String> readMail=[], deletedMail=[];
+  bool updateMailClaimed=false;
+  bool mailRewardClaimed(String id)=>id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : true;
+  bool get hasMailReward => systemMail.any((m)=>!deletedMail.contains(m.id) && !mailRewardClaimed(m.id));
+  void markMailRead(String id) {
+    if(!systemMail.any((m)=>m.id==id) || deletedMail.contains(id) || readMail.contains(id)) return;
+    readMail.add(id);update();
+  }
+  bool claimMail(String id) {
+    if(!systemMail.any((m)=>m.id==id) || deletedMail.contains(id) || mailRewardClaimed(id)) return false;
+    final mail=systemMail.firstWhere((m)=>m.id==id);
+    if(id=='welcome') {mailClaimed=true;} else if(id=='marine_update') {updateMailClaimed=true;}
+    gems+=mail.gems;if(!readMail.contains(id)) readMail.add(id);update();return true;
+  }
+  void claimAllMail() {
+    var changed=false;
+    for(final m in systemMail) {
+      if(deletedMail.contains(m.id) || mailRewardClaimed(m.id)) continue;
+      if(m.id=='welcome') {mailClaimed=true;} else if(m.id=='marine_update') {updateMailClaimed=true;}
+      gems+=m.gems;if(!readMail.contains(m.id)) readMail.add(m.id);changed=true;
+    }
+    if(changed) update();
+  }
+  void deleteReadMail() {
+    var changed=false;
+    for(final m in systemMail) {
+      if(readMail.contains(m.id) && mailRewardClaimed(m.id) && !deletedMail.contains(m.id)) {deletedMail.add(m.id);changed=true;}
+    }
+    if(changed) update();
+  }
   String redeemPromo(String value) {
     final code=value.trim();
     if(code!='1000' && code!='1001') return 'Неизвестный промокод';
@@ -227,6 +267,7 @@ class ValleyState extends ChangeNotifier {
       eventHatches=((m['eventHatches'] as int?)??0).clamp(0,1000000000).toInt();
       eventBannerUntil=m['eventBannerUntil'] as String? ?? '';
       redeemedPromos=List<String>.from(m['redeemedPromos']??[]);
+      readMail=List<String>.from(m['readMail']??[]);deletedMail=List<String>.from(m['deletedMail']??[]);updateMailClaimed=m['updateMailClaimed'] as bool? ?? false;
       loginStreak=m['loginStreak']??0;lastLoginDay=m['lastLoginDay']??'';boostMultiplier=(m['boostMultiplier'] as num?)?.toDouble()??1;boostExpires=m['boostExpires']??'';
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
       tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
@@ -268,7 +309,7 @@ class ValleyState extends ChangeNotifier {
       'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'redeemedPromos':redeemedPromos,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -277,7 +318,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    redeemedPromos=[]; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}
