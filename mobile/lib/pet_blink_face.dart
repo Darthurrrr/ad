@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'model.dart';
 
@@ -45,6 +46,35 @@ class _PetBlinkFaceState extends State<PetBlinkFace> {
     final asset = _closed && _canBlink ? original.replaceFirst('.png', '_blink.png') : original;
     return Image.asset(asset, key: const ValueKey('pet-face'), fit: BoxFit.contain, alignment: Alignment.bottomCenter);
   }
+}
+
+/// Stretch along the current swipe, anchored on the opposite side so the
+/// effect has a direction without moving the pet around the screen.
+class PetStrokeStretch extends StatelessWidget {
+  const PetStrokeStretch({super.key, required this.strength, required this.direction, required this.child});
+  final Animation<double> strength;
+  final ValueListenable<Offset> direction;
+  final Widget child;
+
+  @override Widget build(BuildContext context) => AnimatedBuilder(
+    animation: Listenable.merge([strength, direction]),
+    child: child,
+    builder: (context, child) {
+      final d = direction.value;
+      final amount = .045 * strength.value;
+      final matrix = Matrix4.identity()
+        ..setEntry(0, 0, 1 + amount * d.dx * d.dx)
+        ..setEntry(0, 1, amount * d.dx * d.dy)
+        ..setEntry(1, 0, amount * d.dx * d.dy)
+        ..setEntry(1, 1, 1 + amount * d.dy * d.dy);
+      return Transform(
+        key: const ValueKey('pet-stroke-stretch'),
+        alignment: Alignment(-d.dx, -d.dy),
+        transform: matrix,
+        child: child,
+      );
+    },
+  );
 }
 
 /// A brief, non-interactive heart burst on petting.

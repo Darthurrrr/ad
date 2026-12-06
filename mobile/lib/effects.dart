@@ -92,24 +92,30 @@ class _BurstPainter extends CustomPainter {
 
 /// Counts taps and deliberate reversals without swallowing gestures from its child.
 class StrokeInteraction extends StatefulWidget {
-  const StrokeInteraction({super.key,required this.child,required this.onStroke,this.onTap,this.allowTap=true});
+  const StrokeInteraction({super.key,required this.child,required this.onStroke,this.onTap,this.allowTap=true,this.onStrokeMove,this.onStrokeEnd});
   final Widget child;final VoidCallback onStroke;final VoidCallback? onTap;final bool allowTap;
+  /// Visual-only movement callbacks; they do not change stroke counting.
+  final ValueChanged<Offset>? onStrokeMove;
+  final VoidCallback? onStrokeEnd;
   @override State<StrokeInteraction> createState()=>_StrokeInteractionState();
 }
 class _StrokeInteractionState extends State<StrokeInteraction> {
-  int? pointer; Offset? last,direction; double segment=0; bool counted=false;
-  void down(PointerDownEvent e){if(pointer!=null)return;pointer=e.pointer;last=e.localPosition;direction=null;segment=0;counted=false;}
+  int? pointer; Offset? last,direction; double segment=0, visualDistance=0; bool counted=false;
+  void down(PointerDownEvent e){if(pointer!=null)return;pointer=e.pointer;last=e.localPosition;direction=null;segment=0;visualDistance=0;counted=false;}
   void move(PointerMoveEvent e){
     if(pointer!=e.pointer)return;
     final d=e.localPosition-last!;last=e.localPosition;if(d.distance<2)return;
+    visualDistance+=d.distance;
+    if(visualDistance>=18) widget.onStrokeMove?.call(d / d.distance);
     if(direction!=null && segment>=18 && (d.dx*direction!.dx+d.dy*direction!.dy)/(d.distance*direction!.distance)<-.35){
       widget.onStroke();counted=true;segment=0;direction=null;
     }
     direction=direction==null?d:direction!+d;segment+=d.distance;
     if(direction!.distance<1)direction=d;
   }
-  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if (segment>=18) {widget.onStroke();} else if (widget.allowTap && !counted) {(widget.onTap ?? widget.onStroke)();} pointer=null;}
-  @override Widget build(BuildContext context)=>Listener(behavior:HitTestBehavior.opaque,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:(e){if(pointer==e.pointer)pointer=null;},child:widget.child);
+  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if (segment>=18) {widget.onStroke();} else if (widget.allowTap && !counted) {(widget.onTap ?? widget.onStroke)();} pointer=null;widget.onStrokeEnd?.call();}
+  void cancel(PointerCancelEvent e){if(pointer!=e.pointer)return;pointer=null;widget.onStrokeEnd?.call();}
+  @override Widget build(BuildContext context)=>Listener(behavior:HitTestBehavior.opaque,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:cancel,child:widget.child);
 }
 
 /// Draws a short-lived swipe trail without entering the gesture arena or

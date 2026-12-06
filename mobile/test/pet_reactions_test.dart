@@ -132,4 +132,29 @@ void main() {
     await show(true); expect(asset(), endsWith('shadow_cat_form1.png'));
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('pet stretch is slight and anchored opposite the swipe', (tester) async {
+    final direction = ValueNotifier<Offset>(const Offset(1, 0));
+    addTearDown(direction.dispose);
+    await tester.pumpWidget(MaterialApp(home: Center(child: PetStrokeStretch(
+      strength: const AlwaysStoppedAnimation(1.0), direction: direction,
+      child: const SizedBox(width: 100, height: 100),
+    ))));
+    Transform stretch() => tester.widget<Transform>(find.byKey(const ValueKey('pet-stroke-stretch')));
+    expect(stretch().alignment, const Alignment(-1, 0));
+    expect(stretch().transform.entry(0, 0), closeTo(1.045, .0001));
+    expect(stretch().transform.entry(1, 1), closeTo(1, .0001));
+    direction.value = const Offset(-1, 0);
+    await tester.pump();
+    expect(stretch().alignment, const Alignment(1, 0));
+    direction.value = const Offset(0, -1);
+    await tester.pump();
+    expect(stretch().alignment, const Alignment(0, 1));
+    expect(stretch().transform.entry(0, 0), closeTo(1, .0001));
+    expect(stretch().transform.entry(1, 1), closeTo(1.045, .0001));
+    direction.value = const Offset(.7071067811865476, .7071067811865476);
+    await tester.pump();
+    expect(stretch().transform.entry(0, 1), closeTo(.0225, .0001));
+  });
+
 }

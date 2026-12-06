@@ -71,4 +71,38 @@ void main() {
     expect(hudHidden(tester), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('pet stretches during a swipe and relaxes on release or cancellation', (tester) async {
+    await showHome(tester);
+    final pet = find.byKey(const ValueKey('pet'));
+    Transform stretch() => tester.widget<Transform>(find.byKey(const ValueKey('pet-stroke-stretch')));
+    final gesture = await tester.startGesture(tester.getCenter(pet));
+    await gesture.moveBy(const Offset(35, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(stretch().alignment, const Alignment(-1, 0));
+    expect(stretch().transform.entry(0, 0), greaterThan(1.04));
+    expect(state.affection, 0); // Visual movement is not an extra interaction.
+    expect(sounds, isEmpty);
+    await gesture.up();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(stretch().transform.entry(0, 0), closeTo(1, .0001));
+    expect(state.affection, 1);
+    expect(sounds, ['pet_cat']);
+
+    final cancelled = await tester.startGesture(tester.getCenter(pet));
+    await cancelled.moveBy(const Offset(0, -35));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(stretch().alignment, const Alignment(0, 1));
+    expect(stretch().transform.entry(1, 1), greaterThan(1.04));
+    await cancelled.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(stretch().transform.entry(1, 1), closeTo(1, .0001));
+    expect(state.affection, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }

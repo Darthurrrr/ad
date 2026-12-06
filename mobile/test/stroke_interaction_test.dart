@@ -18,4 +18,40 @@ void main() {
     await tester.tap(find.byType(StrokeInteraction));
     expect(strokes, 2);
   });
+
+  testWidgets('direction follows a stroke and cancellation does not count it', (tester) async {
+    var strokes = 0, taps = 0, ends = 0;
+    final directions = <Offset>[];
+    await tester.pumpWidget(MaterialApp(home: Center(child: StrokeInteraction(
+      onStroke: () => strokes++, onTap: () => taps++,
+      onStrokeMove: directions.add, onStrokeEnd: () => ends++,
+      child: const SizedBox(width: 200, height: 200),
+    ))));
+    final center = tester.getCenter(find.byType(StrokeInteraction));
+    final gesture = await tester.startGesture(center);
+    await gesture.moveBy(const Offset(25, 0));
+    expect(directions.last.dx, closeTo(1, .001));
+    expect(directions.last.dy, closeTo(0, .001));
+    expect(strokes, 0);
+    await gesture.moveBy(const Offset(-25, 0));
+    expect(directions.last.dx, closeTo(-1, .001));
+    expect(strokes, 1); // Existing reversal counting is unchanged.
+    await gesture.up();
+    expect(strokes, 2);
+    expect(taps, 0);
+    expect(ends, 1);
+
+    final cancelled = await tester.startGesture(center);
+    await cancelled.moveBy(const Offset(0, -30));
+    expect(directions.last.dx, closeTo(0, .001));
+    expect(directions.last.dy, closeTo(-1, .001));
+    await cancelled.cancel();
+    expect(strokes, 2);
+    expect(ends, 2);
+    final count = directions.length;
+    await tester.tap(find.byType(StrokeInteraction));
+    expect(directions.length, count);
+    expect(taps, 1);
+  });
+
 }

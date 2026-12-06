@@ -118,6 +118,8 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
   Timer? _worldClock;
   late final AnimationController _petPulse;
   late final AnimationController _petIdle;
+  late final AnimationController _strokeStretch;
+  final _strokeDirection = ValueNotifier<Offset>(Offset.zero);
   bool _hidden = false, _routeActive = true, _foreground = true;
   ModalRoute<dynamic>? _route;
   bool _petting = false;
@@ -128,6 +130,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
     WidgetsBinding.instance.addObserver(this);
     s.ensureEventBannerDeadline(DateTime.now());
     _petPulse = AnimationController(vsync:this,duration:const Duration(milliseconds:600));
+    _strokeStretch = AnimationController(vsync:this,duration:const Duration(milliseconds:140),reverseDuration:const Duration(milliseconds:220));
     _petIdle = AnimationController(vsync:this,duration:const Duration(seconds:4))..repeat();
     _worldClock = Timer.periodic(const Duration(minutes:1), (_) { if (mounted && _foreground) setState(() {}); });
     _scheduleIdle();
@@ -152,17 +155,19 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
     if (_hidden) setState(() => _hidden = false);
     _scheduleIdle();
   }
-  @override void didPushNext() { setState(() => _routeActive = false); _idleTimer?.cancel(); }
+  @override void didPushNext() { setState(() => _routeActive = false); _idleTimer?.cancel(); _endPetStretch(); }
   @override void didPopNext() { setState(() => _routeActive = true); _showInterface(); }
   @override void didChangeAppLifecycleState(AppLifecycleState state) {
     setState(() => _foreground = state == AppLifecycleState.resumed);
-    if (_foreground) { if (_routeActive) _showInterface(); } else { _idleTimer?.cancel(); }
+    if (_foreground) { if (_routeActive) _showInterface(); } else { _idleTimer?.cancel(); _endPetStretch(); }
   }
   @override void dispose() {
     _idleTimer?.cancel();
     _worldClock?.cancel();
     _petPulse.dispose();
     _petIdle.dispose();
+    _strokeStretch.dispose();
+    _strokeDirection.dispose();
     homeRouteObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -172,6 +177,12 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
     child: ExcludeSemantics(excluding: _hidden, child: AnimatedOpacity(
       opacity: _hidden ? 0 : 1, duration: const Duration(milliseconds: 450), child: child)),
   );
+  void _movePetStretch(Offset direction) {
+    if (!_routeActive || !_foreground) return;
+    _strokeDirection.value = direction;
+    _strokeStretch.forward();
+  }
+  void _endPetStretch() { _strokeStretch.reverse(); }
   void _petInteraction({required bool stroking}) {
     _petting = stroking;
     s.affection++; s.update();
@@ -274,11 +285,11 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
       Positioned(right:8,top:60,width:min(205.0,box.maxWidth*.25),child:_hud(KeyedSubtree(key:const ValueKey('home-event-entry'),child:s.eventAvailable(DateTime.now())
         ? (s.eventHero(DateTime.now())=='stella' ? IconAsset('home/event_banner.png',()=>open(context,'Призыв'),width:min(205.0,box.maxWidth*.25)) : GestureDetector(onTap:()=>open(context,'Призыв'),child:Image.asset('assets/backgrounds/${s.eventHero(DateTime.now())}_banner.png',fit:BoxFit.contain)))
         : InkWell(onTap:()=>open(context,'Призыв'),child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xdd302047),borderRadius:BorderRadius.circular(14)),child:const Text('Особое событие\nОжидается новый герой',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold))))))),
-      Positioned(left:box.maxWidth*.26,right:box.maxWidth*.26,top:55,bottom:55,child:Column(children:[Expanded(child:LayoutBuilder(builder:(context, constraints) => Center(child: SlashEffectOverlay(enabled:s.particles,glowColor:underwater?const Color(0xffffc38a):const Color(0xffbdabff), child:StrokeInteraction(key:const ValueKey('pet'), onStroke:()=>_petInteraction(stroking:true), onTap:()=>_petInteraction(stroking:false), child:SizedBox.square(dimension:min(constraints.maxWidth, constraints.maxHeight), child:Stack(alignment:Alignment.center,children:[Positioned(bottom:0,left:20,right:20,child:Container(height:16,decoration:BoxDecoration(borderRadius:BorderRadius.circular(50),gradient:RadialGradient(colors:[Colors.black.withValues(alpha:.48),Colors.transparent])))),
+      Positioned(left:box.maxWidth*.26,right:box.maxWidth*.26,top:55,bottom:55,child:Column(children:[Expanded(child:LayoutBuilder(builder:(context, constraints) => Center(child: SlashEffectOverlay(enabled:s.particles,glowColor:underwater?const Color(0xffffc38a):const Color(0xffbdabff), child:StrokeInteraction(key:const ValueKey('pet'), onStroke:()=>_petInteraction(stroking:true), onTap:()=>_petInteraction(stroking:false), onStrokeMove:_movePetStretch, onStrokeEnd:_endPetStretch, child:SizedBox.square(dimension:min(constraints.maxWidth, constraints.maxHeight), child:Stack(alignment:Alignment.center,children:[Positioned(bottom:0,left:20,right:20,child:Container(height:16,decoration:BoxDecoration(borderRadius:BorderRadius.circular(50),gradient:RadialGradient(colors:[Colors.black.withValues(alpha:.48),Colors.transparent])))),
         if(s.particles) Positioned.fill(child:IgnorePointer(child:Container(decoration:BoxDecoration(gradient:RadialGradient(radius:.65,colors:[Color(0xffc2a4ff).withValues(alpha:.05+s.stage*.045),Colors.transparent]))))),
         if(s.particles && s.stage>0) Positioned.fill(child:EvolutionHalo(stage:s.stage)),
         if(s.particles && !underwater) Positioned.fill(child:PetWindAura(stage:s.stage)),
-        Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018 + sin(_petPulse.value*pi)*(_petting ? .045 : -.025),child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:Stack(fit:StackFit.expand,children:[if(s.pet.id=='daffnia') FloatingJelly(asset:s.pet.image(s.stage),enabled:s.particles) else PetBlinkFace(pet:s.pet,stage:s.stage,enabled:_routeActive && _foreground),if(s.particles && !blinkingPets.contains(s.pet.id)) PetEyeSparkle(petId:s.pet.id,stage:s.stage)])))),
+        Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018 + sin(_petPulse.value*pi)*(_petting ? .045 : -.025),child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:PetStrokeStretch(strength:_strokeStretch,direction:_strokeDirection,child:Stack(fit:StackFit.expand,children:[if(s.pet.id=='daffnia') FloatingJelly(asset:s.pet.image(s.stage),enabled:s.particles) else PetBlinkFace(pet:s.pet,stage:s.stage,enabled:_routeActive && _foreground),if(s.particles && !blinkingPets.contains(s.pet.id)) PetEyeSparkle(petId:s.pet.id,stage:s.stage)]))))),
         if(s.particles) Positioned.fill(child:SparkleField(key:ValueKey('pet-aura-${s.stage}'),count:7+s.stage*4,color:const Color(0xffffe3ae),night:true,bright:true)),
         if(s.particles && _petting) Positioned.fill(child:PetHearts(animation:_petPulse)),
         if(s.particles && !_petting) SparkleBurst(animation:_petPulse,color:const Color(0xffffd5ea))])))))))])),
