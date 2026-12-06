@@ -22,4 +22,23 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('collection promo can be entered in the shop', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final s=ValleyState(await SharedPreferences.getInstance())..particles=false..prologueComplete=true;
+    tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(theme:valleyTheme(),navigatorObservers:[homeRouteObserver],home:Home(s:s,play:(_){})));
+    await tester.pump();
+    await tester.tap(find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='20_shop.png'));
+    await tester.pump(const Duration(milliseconds:400));
+    await tester.tap(find.text('Обмен и промокоды'));await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('promo-input')),'1002');
+    await tester.tap(find.byKey(const ValueKey('promo-submit')));await tester.pump();
+    expect(s.gems,100059);
+    expect(s.owned.toSet(),pets.where((p)=>p.summonable).map((p)=>p.id).toSet());
+    expect(find.textContaining('получено 99999 алмазов'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }
