@@ -49,8 +49,13 @@ void main() {
       'fosmerin_form2': [338, 141, 490, 234], 'fosmerin_form3': [437, 139, 602, 241],
       'water_drop_form1': [148, 80, 350, 215], 'water_drop_form2': [190, 188, 435, 363],
       'water_drop_form3': [200, 240, 483, 414],
+      'moss_wisp_form1': [75, 67, 193, 145], 'moss_wisp_form2': [114, 108, 242, 196],
+      'moss_wisp_form3': [103, 160, 255, 256], 'tide_wisp_form1': [72, 31, 189, 113],
+      'tide_wisp_form2': [103, 104, 233, 195], 'tide_wisp_form3': [94, 133, 243, 230],
+      'ember_wisp_form1': [73, 37, 191, 119], 'ember_wisp_form2': [107, 108, 236, 197],
+      'ember_wisp_form3': [102, 141, 252, 236],
     };
-    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop'});
+    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop', 'moss_wisp', 'tide_wisp', 'ember_wisp'});
     for (final entry in bounds.entries) {
       Future<ui.Image> image(String suffix) async {
         final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
