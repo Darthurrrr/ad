@@ -59,8 +59,13 @@ void main() {
       'aurora_stag_form2': [118, 136, 223, 207], 'aurora_stag_form3': [141, 113, 216, 168],
       'sakura_stag_form1': [171, 105, 311, 196], 'sakura_stag_form2': [297, 130, 385, 197],
       'sakura_stag_form3': [429, 222, 528, 295],
+      'marta_form1': [133, 50, 286, 164], 'marta_form2': [137, 117, 337, 226],
+      'marta_form3': [193, 154, 413, 272], 'lunar_stag_form1': [170, 91, 299, 189],
+      'lunar_stag_form2': [269, 144, 369, 218], 'lunar_stag_form3': [373, 236, 478, 312],
+      'noctarrius_form1': [111, 102, 271, 198], 'noctarrius_form2': [262, 133, 411, 227],
+      'noctarrius_form3': [253, 219, 454, 329],
     };
-    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop', 'moss_wisp', 'tide_wisp', 'ember_wisp', 'flamme', 'aurora_stag', 'sakura_stag'});
+    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop', 'moss_wisp', 'tide_wisp', 'ember_wisp', 'flamme', 'aurora_stag', 'sakura_stag', 'marta', 'lunar_stag', 'noctarrius'});
     for (final entry in bounds.entries) {
       Future<ui.Image> image(String suffix) async {
         final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
