@@ -29,8 +29,13 @@ void main() {
       'fenrir_form2': [330, 24, 410, 90], 'fenrir_form3': [460, 176, 540, 252],
       'moss_turtle_form1': [215, 94, 442, 253], 'moss_turtle_form2': [191, 108, 382, 227],
       'moss_turtle_form3': [298, 126, 380, 213],
+      'tide_axolotl_form1': [172, 123, 398, 281], 'tide_axolotl_form2': [227, 103, 395, 220],
+      'tide_axolotl_form3': [226, 96, 384, 198], 'kitsune_form1': [210, 75, 358, 168],
+      'kitsune_form2': [312, 73, 461, 156], 'kitsune_form3': [367, 235, 543, 329],
+      'cloud_fox_form1': [103, 132, 286, 254], 'cloud_fox_form2': [69, 105, 231, 212],
+      'cloud_fox_form3': [60, 88, 184, 177],
     };
-    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle'});
+    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox'});
     for (final entry in bounds.entries) {
       Future<ui.Image> image(String suffix) async {
         final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
