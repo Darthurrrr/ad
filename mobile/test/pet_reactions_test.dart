@@ -13,6 +13,9 @@ void main() {
       expect(petSounds, contains(pet.id));
       final data = await rootBundle.load('assets/audio/${petInteractionSound(pet.id)}.wav');
       expect(data.lengthInBytes, greaterThan(44));
+      final bytes = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WAVE');
     }
     expect(petInteractionSound('fenrir'), 'fenrir_bark');
     expect(petInteractionSound('aurora_stag'), 'pet_aurora');
@@ -64,8 +67,19 @@ void main() {
       'lunar_stag_form2': [269, 144, 369, 218], 'lunar_stag_form3': [373, 236, 478, 312],
       'noctarrius_form1': [111, 102, 271, 198], 'noctarrius_form2': [262, 133, 411, 227],
       'noctarrius_form3': [253, 219, 454, 329],
+      'leviathan_form1': [160, 87, 282, 168], 'leviathan_form2': [281, 135, 382, 209],
+      'leviathan_form3': [259, 167, 314, 222], 'stella_form1': [185, 30, 314, 117],
+      'stella_form2': [295, 51, 368, 112], 'stella_form3': [363, 192, 443, 250],
+      'dusk_moth_form1': [143, 165, 303, 250], 'dusk_moth_form2': [325, 202, 466, 269],
+      'dusk_moth_form3': [467, 259, 599, 322],
     };
-    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop', 'moss_wisp', 'tide_wisp', 'ember_wisp', 'flamme', 'aurora_stag', 'sakura_stag', 'marta', 'lunar_stag', 'noctarrius'});
+    expect(blinkingPets, pets.where((pet) => pet.summonable && pet.id != 'daffnia').map((pet) => pet.id).toSet());
+    expect(bounds.length, blinkingPets.length * 3);
+    for (final pet in blinkingPets) {
+      for (var form = 1; form <= 3; form++) {
+        expect(bounds, contains('${pet}_form$form'));
+      }
+    }
     for (final entry in bounds.entries) {
       Future<ui.Image> image(String suffix) async {
         final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
@@ -75,11 +89,22 @@ void main() {
       expect(closed.width, original.width); expect(closed.height, original.height);
       final a = (await original.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
       final b = (await closed.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+      // Tiny transparent highlights in the original moth eyes must be filled
+      // when the eyes close. All other alpha pixels must remain untouched.
+      const filledEyeHoles = <String, List<List<int>>>{
+        'dusk_moth_form2': [[372, 226, 382, 236]],
+        'dusk_moth_form3': [[512, 281, 520, 289], [565, 281, 571, 288]],
+      };
       var changed = 0, alphaDifferences = 0, outsideEyeArea = 0;
       for (var y = 0; y < original.height; y++) {
         for (var x = 0; x < original.width; x++) {
           final index = (y * original.width + x) * 4;
-          if (a[index + 3] != b[index + 3]) alphaDifferences++;
+          if (a[index + 3] != b[index + 3]) {
+            final allowed = (filledEyeHoles[entry.key] ?? []).any((r) =>
+              x >= r[0] && y >= r[1] && x < r[2] && y < r[3] &&
+              a[index + 3] < b[index + 3]);
+            if (!allowed) alphaDifferences++;
+          }
           if (a[index] != b[index] || a[index + 1] != b[index + 1] || a[index + 2] != b[index + 2]) {
             final r = entry.value;
             if (x < r[0] || y < r[1] || x >= r[2] || y >= r[3]) outsideEyeArea++;

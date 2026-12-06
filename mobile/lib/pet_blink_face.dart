@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'model.dart';
 
 /// Only pets with all three hand-checked frames are listed here.
-const blinkingPets = <String>{'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop', 'moss_wisp', 'tide_wisp', 'ember_wisp', 'flamme', 'aurora_stag', 'sakura_stag', 'marta', 'lunar_stag', 'noctarrius'};
+const blinkingPets = <String>{'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop', 'moss_wisp', 'tide_wisp', 'ember_wisp', 'flamme', 'aurora_stag', 'sakura_stag', 'marta', 'lunar_stag', 'noctarrius', 'leviathan', 'stella', 'dusk_moth'};
 
 class PetBlinkFace extends StatefulWidget {
   const PetBlinkFace({super.key, required this.pet, required this.stage, this.enabled = true});
