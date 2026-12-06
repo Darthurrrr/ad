@@ -39,8 +39,13 @@ void main() {
       'sun_lion_form2': [226, 99, 382, 199], 'sun_lion_form3': [285, 68, 408, 143],
       'river_otter_form1': [142, 12, 252, 85], 'river_otter_form2': [169, 12, 287, 90],
       'river_otter_form3': [148, 1, 266, 72],
+      'wood_mouse_form1': [120, 56, 242, 142], 'wood_mouse_form2': [120, 66, 253, 157],
+      'wood_mouse_form3': [145, 65, 286, 151], 'forest_raccoon_form1': [134, 62, 257, 139],
+      'forest_raccoon_form2': [163, 73, 292, 163], 'forest_raccoon_form3': [201, 58, 337, 135],
+      'paf_form1': [163, 10, 302, 112], 'paf_form2': [308, 10, 472, 127],
+      'paf_form3': [525, 51, 710, 166],
     };
-    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter'});
+    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf'});
     for (final entry in bounds.entries) {
       Future<ui.Image> image(String suffix) async {
         final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
