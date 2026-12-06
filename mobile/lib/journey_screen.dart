@@ -77,12 +77,12 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
   }
   Widget _node(int index){
     final done=index<widget.state.journeyCompleted, active=index==widget.state.journeyCompleted;
-    final island=Image.asset('assets/ui/journey_island.png',key:ValueKey('journey-island-$index'),fit:BoxFit.contain);
+    final island=Image.asset(done||active?'assets/ui/journey_island.png':'assets/ui/journey_island_locked.png',key:ValueKey('journey-island-$index'),fit:BoxFit.contain);
     return Semantics(button:true,enabled:active,label:'Уровень ${index+1}: ${done?'пройден':active?'доступен':'закрыт'}',child:InkWell(key:ValueKey('journey-node-$index'),onTap:active?()=>openLevel(index):null,child:Stack(alignment:Alignment.center,children:[
       if(breaking==index && widget.state.particles) SparkleBurst(animation:breakFx,color:const Color(0xffffe7a1)),
       AnimatedBuilder(animation:breakFx,builder:(context,child){final t=breaking==index?breakFx.value:0.0;return Transform.scale(scale:1-t*.12,child:Opacity(opacity:(1-t*.45).clamp(0.0,1.0).toDouble(),child:child));},child:Stack(alignment:Alignment.center,children:[
         if(active) Positioned.fill(child:ImageFiltered(imageFilter:ui.ImageFilter.blur(sigmaX:7,sigmaY:7),child:ColorFiltered(colorFilter:const ColorFilter.mode(Color(0xaaffdb72),BlendMode.srcIn),child:Image.asset('assets/ui/journey_island.png',fit:BoxFit.contain)))),
-        Positioned.fill(child:Opacity(opacity:active?1:done ? .82 : .48,child:ColorFiltered(colorFilter:ColorFilter.mode(done||active?Colors.transparent:const Color(0xffaaa8bc),done||active?BlendMode.dst:BlendMode.saturation),child:island))),
+        Positioned.fill(child:Opacity(opacity:active?1:done ? .82 : .7,child:island)),
         if(active) Positioned(top:3,right:7,child:IgnorePointer(child:Container(
           key:ValueKey('journey-available-$index'),width:27,height:27,
           decoration:BoxDecoration(color:const Color(0xff59407b),shape:BoxShape.circle,border:Border.all(color:const Color(0xffffdf85),width:2),boxShadow:const [BoxShadow(color:Color(0x99513679),blurRadius:6)]),

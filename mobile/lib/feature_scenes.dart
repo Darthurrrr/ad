@@ -238,7 +238,7 @@ class _SummonScreenState extends State<SummonScreen> {
               radius:16,color:const Color(0xffdbc2ff),borderWidth:2,borderKey:const ValueKey('summon-banner-border'),shadows:const [BoxShadow(color:Colors.black87,blurRadius:12,offset:Offset(0,5))],
               child:Stack(fit:StackFit.expand,children:[
                 const ColoredBox(color:Color(0xff241636)),
-                if(selected!=2 || available) Padding(padding:const EdgeInsets.all(7),child:Center(child:AspectRatio(aspectRatio:summonBannerAspectRatio,child:Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.contain))))
+                if(selected!=2 || available) Image.asset(art,key:const ValueKey('summon-banner-art'),fit:BoxFit.cover)
                 else Container(key:const ValueKey('event-empty'),color:const Color(0xdd28183e),child:const Center(child:Text('НОВЫЙ ГЕРОЙ ГОТОВИТСЯ',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)))),
                 const IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(gradient:RadialGradient(radius:.92,colors:[Colors.transparent,Color(0x00200830),Color(0x88200830)],stops:[0,.68,1])))),
                 if(selected==2 && available) ...[
