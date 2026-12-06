@@ -44,8 +44,13 @@ void main() {
       'forest_raccoon_form2': [163, 73, 292, 163], 'forest_raccoon_form3': [201, 58, 337, 135],
       'paf_form1': [163, 10, 302, 112], 'paf_form2': [308, 10, 472, 127],
       'paf_form3': [525, 51, 710, 166],
+      'neri_form1': [202, 47, 338, 146], 'neri_form2': [360, 157, 468, 242],
+      'neri_form3': [575, 228, 680, 309], 'fosmerin_form1': [145, 103, 283, 186],
+      'fosmerin_form2': [338, 141, 490, 234], 'fosmerin_form3': [437, 139, 602, 241],
+      'water_drop_form1': [148, 80, 350, 215], 'water_drop_form2': [190, 188, 435, 363],
+      'water_drop_form3': [200, 240, 483, 414],
     };
-    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf'});
+    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter', 'wood_mouse', 'forest_raccoon', 'paf', 'neri', 'fosmerin', 'water_drop'});
     for (final entry in bounds.entries) {
       Future<ui.Image> image(String suffix) async {
         final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
