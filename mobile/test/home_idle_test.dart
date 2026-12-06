@@ -42,7 +42,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pet')));
     await tester.pump();
     expect(state.affection, 1);
-    expect(sounds, contains('pet_cuddle'));
+    expect(sounds, contains('pet_cat'));
     expect(hudHidden(tester), isTrue);
     await tester.drag(find.byKey(const ValueKey('pet')), const Offset(50, 0));
     await tester.pump();

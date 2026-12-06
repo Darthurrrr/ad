@@ -22,7 +22,7 @@ void main(){
     expect(find.text('Событие'),findsOneWidget);
     final special=tester.widget<Image>(find.byKey(const ValueKey('summon-banner-art')));
     expect((special.image as AssetImage).assetName,'assets/backgrounds/stella_banner.png');
-    expect(special.fit,BoxFit.contain);
+    expect(special.fit,BoxFit.cover);
     expect(find.byKey(const ValueKey('banner-countdown')),findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const ValueKey('banner-special'))).dy,lessThan(tester.getTopLeft(find.byKey(const ValueKey('banner-classic'))).dy));
     await tester.tap(find.byKey(const ValueKey('banner-fenrir')));await tester.pump();
@@ -70,13 +70,13 @@ void main(){
         final bounds=tester.getSize(finder);
         final image=tester.widget<Image>(finder);
         expect(bounds.width/bounds.height,closeTo(2,.001));
-        expect(image.fit,BoxFit.contain);
+        expect(image.fit,BoxFit.cover);
         final frame=tester.getRect(find.byKey(const ValueKey('summon-banner-border')));
         final artwork=tester.getRect(finder);
-        expect(artwork.left-frame.left,greaterThanOrEqualTo(7));
-        expect(artwork.top-frame.top,greaterThanOrEqualTo(7));
-        expect(frame.right-artwork.right,greaterThanOrEqualTo(7));
-        expect(frame.bottom-artwork.bottom,greaterThanOrEqualTo(7));
+        expect(artwork.left-frame.left,closeTo(0,.1));
+        expect(artwork.top-frame.top,closeTo(0,.1));
+        expect(frame.right-artwork.right,closeTo(0,.1));
+        expect(frame.bottom-artwork.bottom,closeTo(0,.1));
         expect(tester.takeException(),isNull);
       }
       await tester.pumpWidget(const SizedBox.shrink());

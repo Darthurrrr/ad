@@ -1,0 +1,85 @@
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lunar_valley/model.dart';
+import 'package:lunar_valley/pet_blink_face.dart';
+import 'package:lunar_valley/pet_sounds.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test('each available pet has an existing interaction sound', () async {
+    for (final pet in pets.where((pet) => pet.summonable)) {
+      expect(petSounds, contains(pet.id));
+      final data = await rootBundle.load('assets/audio/${petInteractionSound(pet.id)}.wav');
+      expect(data.lengthInBytes, greaterThan(44));
+    }
+    expect(petInteractionSound('fenrir'), 'fenrir_bark');
+    expect(petInteractionSound('aurora_stag'), 'pet_aurora');
+    expect(petInteractionSound('sakura_stag'), 'pet_sakura');
+    expect(petInteractionSound('marta'), 'pet_marta');
+    expect(petInteractionSound('lunar_stag'), 'pet_lunaria');
+    expect(petInteractionSound('noctarrius'), 'pet_noctarrius');
+    expect(petInteractionSound('leviathan'), 'pet_leviathan');
+  });
+  test('blink frames preserve size, alpha and change only around the eyes', () async {
+    const bounds = <String, List<int>>{
+      'shadow_cat_form1': [210, 100, 445, 250], 'shadow_cat_form2': [215, 105, 490, 280],
+      'shadow_cat_form3': [80, 130, 355, 290], 'fenrir_form1': [228, 43, 340, 118],
+      'fenrir_form2': [330, 24, 410, 90], 'fenrir_form3': [460, 176, 540, 252],
+      'moss_turtle_form1': [215, 94, 442, 253], 'moss_turtle_form2': [191, 108, 382, 227],
+      'moss_turtle_form3': [298, 126, 380, 213],
+      'tide_axolotl_form1': [172, 123, 398, 281], 'tide_axolotl_form2': [227, 103, 395, 220],
+      'tide_axolotl_form3': [226, 96, 384, 198], 'kitsune_form1': [210, 75, 358, 168],
+      'kitsune_form2': [312, 73, 461, 156], 'kitsune_form3': [367, 235, 543, 329],
+      'cloud_fox_form1': [103, 132, 286, 254], 'cloud_fox_form2': [69, 105, 231, 212],
+      'cloud_fox_form3': [60, 88, 184, 177],
+      'velvet_cat_form1': [216, 90, 456, 229], 'velvet_cat_form2': [222, 102, 485, 261],
+      'velvet_cat_form3': [82, 135, 351, 280], 'sun_lion_form1': [189, 137, 383, 264],
+      'sun_lion_form2': [226, 99, 382, 199], 'sun_lion_form3': [285, 68, 408, 143],
+      'river_otter_form1': [142, 12, 252, 85], 'river_otter_form2': [169, 12, 287, 90],
+      'river_otter_form3': [148, 1, 266, 72],
+    };
+    expect(blinkingPets, {'shadow_cat', 'fenrir', 'moss_turtle', 'tide_axolotl', 'kitsune', 'cloud_fox', 'velvet_cat', 'sun_lion', 'river_otter'});
+    for (final entry in bounds.entries) {
+      Future<ui.Image> image(String suffix) async {
+        final bytes = await rootBundle.load('assets/pets/${entry.key}$suffix.png');
+        return decodeImageFromList(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+      }
+      final original = await image(''), closed = await image('_blink');
+      expect(closed.width, original.width); expect(closed.height, original.height);
+      final a = (await original.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+      final b = (await closed.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+      var changed = 0, alphaDifferences = 0, outsideEyeArea = 0;
+      for (var y = 0; y < original.height; y++) {
+        for (var x = 0; x < original.width; x++) {
+          final index = (y * original.width + x) * 4;
+          if (a[index + 3] != b[index + 3]) alphaDifferences++;
+          if (a[index] != b[index] || a[index + 1] != b[index + 1] || a[index + 2] != b[index + 2]) {
+            final r = entry.value;
+            if (x < r[0] || y < r[1] || x >= r[2] || y >= r[3]) outsideEyeArea++;
+            changed++;
+          }
+        }
+      }
+      expect(alphaDifferences, 0);
+      expect(outsideEyeArea, 0);
+      expect(changed, greaterThan(100));
+      original.dispose(); closed.dispose();
+    }
+  });
+  testWidgets('blink pauses when disabled and restarts with an open face', (tester) async {
+    final pet = pets.firstWhere((p) => p.id == 'shadow_cat');
+    Future<void> show(bool enabled) => tester.pumpWidget(MaterialApp(home: PetBlinkFace(pet: pet, stage: 0, enabled: enabled)));
+    String asset() => (tester.widget<Image>(find.byKey(const ValueKey('pet-face'))).image as AssetImage).assetName;
+    await show(true); expect(asset(), endsWith('shadow_cat_form1.png'));
+    for (var i = 0; i < 80 && !asset().endsWith('_blink.png'); i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(asset(), endsWith('shadow_cat_form1_blink.png'));
+    await show(false); expect(asset(), endsWith('shadow_cat_form1.png'));
+    await tester.pump(const Duration(seconds: 10)); expect(asset(), endsWith('shadow_cat_form1.png'));
+    await show(true); expect(asset(), endsWith('shadow_cat_form1.png'));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
