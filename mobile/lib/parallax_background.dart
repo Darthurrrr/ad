@@ -18,6 +18,7 @@ const parallaxLayers = <String, String>{
   'assets/backgrounds/prologue_world.png': 'prologue_world',
   'assets/backgrounds/egg_opening_user.png': 'egg_opening_user',
   'assets/backgrounds/bg_egg_reveal.png': 'bg_egg_reveal',
+  'assets/backgrounds/training_art.jpg': 'training_art',
 };
 
 /// Android gravity sensor; unsupported platforms or missing sensors stay static.

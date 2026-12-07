@@ -234,7 +234,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
       ParallaxBackground(asset:'assets/backgrounds/sakura_valley.jpg',enabled:widget.state.backgroundMotion),Container(color:const Color(0xd9181030)),
       if(widget.state.particles) const SparkleField(color:Color(0xffdec9ff),count:7),
-      SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(art:'assets/backgrounds/training_art.jpg',padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
+      SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(art:'assets/backgrounds/training_art.jpg',backgroundMotion:widget.state.backgroundMotion,padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
         Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),Expanded(child:Text(widget.game.title,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:ValleyColors.gold))),const SizedBox(width:8),Text(finished?'Итог':started?'$progress / $total':'',style:const TextStyle(fontWeight:FontWeight.bold))]),
         if(started&&!finished) LinearProgressIndicator(value:progress/total,minHeight:3,color:ValleyColors.gold,backgroundColor:const Color(0xff4c3b62)),
         Expanded(child:LayoutBuilder(builder:(context,box){

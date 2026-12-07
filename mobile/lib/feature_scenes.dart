@@ -164,7 +164,7 @@ class _SummonScreenState extends State<SummonScreen> {
       final affordable=state.gems>=cost;
       return Dialog(backgroundColor:Colors.transparent,insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),child:RoundedGameFrame(
         radius:24,color:const Color(0xffe9c99d),borderWidth:2,shadows:const [BoxShadow(color:Colors.black54,blurRadius:20)],
-        child:Stack(children:[Positioned.fill(child:Image.asset('assets/backgrounds/summon_hall.jpg',fit:BoxFit.cover)),Positioned.fill(child:ColoredBox(color:const Color(0xe51e1038))),
+        child:Stack(children:[Positioned.fill(child:IgnorePointer(child:ParallaxBackground(key:const ValueKey('summon-confirm-background-art'),asset:'assets/backgrounds/summon_hall.jpg',enabled:state.backgroundMotion))),Positioned.fill(child:ColoredBox(color:const Color(0xe51e1038))),
           Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
             const Text('Пробудить духов?',style:TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w900)),
             const SizedBox(height:8),Row(children:[

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'model.dart';
 import 'ornate_ui.dart';
@@ -17,7 +18,7 @@ class _ProfileDialogState extends State<ProfileDialog> {
     final choices=['assets/streak/main_avatar.png',...pets.where((p)=>widget.state.owned.contains(p.id)).map((p)=>p.image())];
     return Dialog(backgroundColor:Colors.transparent,insetPadding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:780),child:RoundedGameFrame(
       radius:22,color:ValleyColors.border,borderWidth:2,
-      child:Stack(children:[Positioned.fill(child:Image.asset('assets/backgrounds/collection_art.jpg',fit:BoxFit.cover)),const Positioned.fill(child:ColoredBox(color:Color(0xee211432))),
+      child:Stack(children:[Positioned.fill(child:IgnorePointer(child:AnimatedBuilder(animation:widget.state,builder:(context,_)=>ParallaxBackground(key:const ValueKey('profile-background-art'),asset:'assets/backgrounds/collection_art.jpg',enabled:widget.state.backgroundMotion)))),const Positioned.fill(child:ColoredBox(color:Color(0xee211432))),
         Padding(padding:const EdgeInsets.all(14),child:Column(mainAxisSize:MainAxisSize.min,children:[
           Row(children:[const Expanded(child:Text('ПРОФИЛЬ',style:TextStyle(color:ValleyColors.gold,fontSize:20,fontWeight:FontWeight.w900))),IconButton(tooltip:'Закрыть',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close))]),
           Flexible(child:SingleChildScrollView(child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[

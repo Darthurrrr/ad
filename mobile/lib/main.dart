@@ -11,6 +11,7 @@ import 'effects.dart';
 import 'pet_blink_face.dart';
 import 'pet_sounds.dart';
 import 'parallax_background.dart';
+import 'background_motion_scope.dart';
 import 'app_theme.dart';
 import 'ornate_ui.dart';
 import 'profile_dialog.dart';
@@ -102,7 +103,7 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
     syncMusic();
   }
   @override void dispose(){disposed=true; _duckFallback?.cancel(); _effectDone?.cancel(); WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); music.dispose(); effect.dispose(); hatchEffect.dispose(); super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles,backgroundMotion:s.backgroundMotion) : (s.legacyRegistration && !s.profileRegistered ? RegistrationScreen(state:s) : (s.prologueComplete || s.legacyRegistration ? Home(s:s, play:play) : PrologueScreen(state:s,play:play)))));
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>BackgroundMotionScope(state:s,child:TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!)), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles,backgroundMotion:s.backgroundMotion) : (s.legacyRegistration && !s.profileRegistered ? RegistrationScreen(state:s) : (s.prologueComplete || s.legacyRegistration ? Home(s:s, play:play) : PrologueScreen(state:s,play:play)))));
 }
 
 class Home extends StatefulWidget {

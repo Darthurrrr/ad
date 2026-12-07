@@ -28,6 +28,7 @@ void main() {
       'bg_egg_reveal.png',
     };
     expect(sceneArt.length,13);
+    expect(parallaxLayers.containsKey('assets/backgrounds/training_art.jpg'),isTrue);
     for (final art in sceneArt) {
       expect(parallaxLayers.containsKey('assets/backgrounds/$art'),isTrue,reason:art);
     }
