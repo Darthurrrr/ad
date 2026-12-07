@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lunar_valley/parallax_background.dart';
 import 'package:lunar_valley/games.dart';
 import 'package:lunar_valley/model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -73,6 +74,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('ritual-egg')));await tester.pump();
     await tester.pump(const Duration(milliseconds:280));await tester.pump(const Duration(milliseconds:400));
     await tester.pump(const Duration(milliseconds:120));await tester.pump(const Duration(milliseconds:400));
+    final scene=tester.widget<ParallaxBackground>(find.byType(ParallaxBackground));
+    expect(scene.asset,'assets/backgrounds/bg_egg_reveal.png');expect(scene.enabled,true);
     expect(find.text('★★★★★'),findsOneWidget);expect(find.text('Стелла'),findsOneWidget);
     final rewardImage=tester.widget<Image>(find.byKey(const ValueKey('reward-pet')));
     expect((rewardImage.image as AssetImage).assetName,'assets/pets/reward/stella.png');

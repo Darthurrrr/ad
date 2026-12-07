@@ -19,6 +19,20 @@ void main() {
     }
   });
 
+  test('every current full-screen background has prepared planes', () {
+    const sceneArt = <String>{
+      'sunlit_valley.png', 'sakura_valley.jpg', 'underwater.png',
+      'journey_moonlit.png', 'quest_moon_valley.png', 'summon_hall.jpg',
+      'shop_art.jpg', 'collection_art.jpg', 'inventory_art.jpg',
+      'festival_scene.jpg', 'prologue_world.png', 'egg_opening_user.png',
+      'bg_egg_reveal.png',
+    };
+    expect(sceneArt.length,13);
+    for (final art in sceneArt) {
+      expect(parallaxLayers.containsKey('assets/backgrounds/$art'),isTrue,reason:art);
+    }
+  });
+
   test('motion preference survives reload and reset', () async {
     final prefs = await SharedPreferences.getInstance();
     var state = ValleyState(prefs);

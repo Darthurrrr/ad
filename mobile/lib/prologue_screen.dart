@@ -84,7 +84,7 @@ class _PrologueScreenState extends State<PrologueScreen> with WidgetsBindingObse
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:false,child:AnimatedBuilder(animation:widget.state,builder:(context,_){
     final s=widget.state;final step=s.prologueStep;
-    if(step==0) return WakeScene(sound:s.sound,particles:s.particles,onFinished:s.finishWake);
+    if(step==0) return WakeScene(sound:s.sound,particles:s.particles,backgroundMotion:s.backgroundMotion,onFinished:s.finishWake);
     if(step==10 || step==11) return EggScreen(key:const ValueKey('starter-egg-screen'),s:s,play:widget.play,tutorial:true);
     final text=switch(step){
       1=>'Вот теперь ты точно проснулся! Пожалуйста, не пугайся: я рядом и помогу тебе освоиться.',
@@ -138,8 +138,8 @@ class NovaDialogFrame extends StatelessWidget {
 
 /// Timed in-engine animation, not a prerendered video.
 class WakeScene extends StatefulWidget {
-  const WakeScene({super.key,required this.sound,required this.particles,required this.onFinished,this.duration=const Duration(seconds:18)});
-  final bool sound,particles;final VoidCallback onFinished;final Duration duration;
+  const WakeScene({super.key,required this.sound,required this.particles,required this.onFinished,this.backgroundMotion=true,this.duration=const Duration(seconds:18)});
+  final bool sound,particles,backgroundMotion;final VoidCallback onFinished;final Duration duration;
   @override State<WakeScene> createState()=>_WakeSceneState();
 }
 class _WakeSceneState extends State<WakeScene> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
@@ -183,7 +183,7 @@ class _WakeSceneState extends State<WakeScene> with SingleTickerProviderStateMix
     return Stack(fit:StackFit.expand,children:[
       ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:blur,sigmaY:blur),child:Stack(fit:StackFit.expand,children:[
         Transform.scale(scale:1.09-.09*t,alignment:Alignment.bottomCenter,child:FittedBox(fit:BoxFit.cover,child:SizedBox(width:1376,height:768,child:Stack(fit:StackFit.expand,children:[
-          Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
+          ParallaxBackground(key:const ValueKey('wake-background'),asset:'assets/backgrounds/prologue_world.png',enabled:widget.backgroundMotion),
           IgnorePointer(child:CustomPaint(painter:_WaterfallPainter(motion))),
         ])))),
         if(widget.particles && t>.55) const SparkleField(count:14,color:Color(0xffffeac4)),
