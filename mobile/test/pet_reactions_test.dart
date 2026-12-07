@@ -17,6 +17,7 @@ void main() {
       expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
       expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WAVE');
     }
+    expect(pets.where((pet) => pet.summonable).map((pet) => petInteractionSound(pet.id)).toSet().length, 28);
     expect(petInteractionSound('fenrir'), 'fenrir_bark');
     expect(petInteractionSound('aurora_stag'), 'pet_aurora');
     expect(petInteractionSound('sakura_stag'), 'pet_sakura');
@@ -133,7 +134,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('pet stretch is slight and anchored opposite the swipe', (tester) async {
+  testWidgets('pet bends toward horizontal and vertical swipe directions', (tester) async {
     final direction = ValueNotifier<Offset>(const Offset(1, 0));
     addTearDown(direction.dispose);
     await tester.pumpWidget(MaterialApp(home: Center(child: PetStrokeStretch(
@@ -141,20 +142,21 @@ void main() {
       child: const SizedBox(width: 100, height: 100),
     ))));
     Transform stretch() => tester.widget<Transform>(find.byKey(const ValueKey('pet-stroke-stretch')));
-    expect(stretch().alignment, const Alignment(-1, 0));
-    expect(stretch().transform.entry(0, 0), closeTo(1.045, .0001));
-    expect(stretch().transform.entry(1, 1), closeTo(1, .0001));
+    expect(stretch().alignment, Alignment.bottomCenter);
+    expect(stretch().transform.entry(0, 1), closeTo(-.065, .0001));
     direction.value = const Offset(-1, 0);
     await tester.pump();
-    expect(stretch().alignment, const Alignment(1, 0));
+    expect(stretch().transform.entry(0, 1), closeTo(.065, .0001));
     direction.value = const Offset(0, -1);
     await tester.pump();
-    expect(stretch().alignment, const Alignment(0, 1));
-    expect(stretch().transform.entry(0, 0), closeTo(1, .0001));
-    expect(stretch().transform.entry(1, 1), closeTo(1.045, .0001));
+    expect(stretch().transform.entry(1, 1), closeTo(1.055, .0001));
+    direction.value = const Offset(0, 1);
+    await tester.pump();
+    expect(stretch().transform.entry(1, 1), closeTo(.945, .0001));
     direction.value = const Offset(.7071067811865476, .7071067811865476);
     await tester.pump();
-    expect(stretch().transform.entry(0, 1), closeTo(.0225, .0001));
+    expect(stretch().transform.entry(0, 1), closeTo(-.065 * .7071067811865476, .0001));
+    expect(stretch().transform.entry(1, 1), closeTo(1 - .055 * .7071067811865476, .0001));
   });
 
 }

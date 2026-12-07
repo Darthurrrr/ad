@@ -54,4 +54,21 @@ void main(){
     expect(find.byType(JourneyScreen),findsOneWidget);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('event entrance uses the same button for every featured hero', (tester) async {
+    var tapped = 0;
+    for (final hero in ['stella', 'daffnia', 'leviathan']) {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(child: SizedBox(
+        width: 200, child: HomeSummonEventButton(hero: hero, onTap: () => tapped++),
+      )))));
+      final button = find.byKey(const ValueKey('summon-event-button'));
+      expect(button, findsOneWidget);
+      final art = tester.widget<Image>(find.byKey(const ValueKey('summon-event-art')));
+      expect((art.image as AssetImage).assetName, 'assets/backgrounds/${hero}_banner.png');
+      expect(art.fit, BoxFit.cover);
+      await tester.tap(button);
+    }
+    expect(tapped, 3);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }

@@ -21,10 +21,10 @@ void main() {
 
   testWidgets('direction follows a stroke and cancellation does not count it', (tester) async {
     var strokes = 0, taps = 0, ends = 0;
-    final directions = <Offset>[];
+    final directions = <Offset>[], tapsAt = <Offset>[];
     await tester.pumpWidget(MaterialApp(home: Center(child: StrokeInteraction(
       onStroke: () => strokes++, onTap: () => taps++,
-      onStrokeMove: directions.add, onStrokeEnd: () => ends++,
+      onStrokeMove: directions.add, onStrokeEnd: () => ends++, onTapPosition: tapsAt.add,
       child: const SizedBox(width: 200, height: 200),
     ))));
     final center = tester.getCenter(find.byType(StrokeInteraction));
@@ -52,6 +52,7 @@ void main() {
     await tester.tap(find.byType(StrokeInteraction));
     expect(directions.length, count);
     expect(taps, 1);
+    expect(tapsAt, [const Offset(100, 100)]);
   });
 
 }

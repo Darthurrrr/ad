@@ -62,41 +62,44 @@ class _FieldPainter extends CustomPainter {
 
 /// A brief radial flash/sparkle burst driven by the caller's interaction.
 class SparkleBurst extends StatelessWidget {
-  const SparkleBurst({super.key, required this.animation, this.color = const Color(0xffffd58b)});
+  const SparkleBurst({super.key, required this.animation, this.color = const Color(0xffffd58b), this.center});
   final Animation<double> animation;
   final Color color;
+  final Offset? center;
   @override Widget build(BuildContext context) => IgnorePointer(child: RepaintBoundary(
-    child: CustomPaint(painter: _BurstPainter(animation, color), child: const SizedBox.expand()),
+    child: CustomPaint(painter: _BurstPainter(animation, color, center), child: const SizedBox.expand()),
   ));
 }
 
 class _BurstPainter extends CustomPainter {
-  _BurstPainter(this.animation,this.color) : super(repaint:animation);
+  _BurstPainter(this.animation,this.color,this.center) : super(repaint:animation);
   final Animation<double> animation;
   final Color color;
+  final Offset? center;
   @override void paint(Canvas canvas,Size size) {
     final t=animation.value;
     if(t<=0 || t>=1) return;
-    final center=size.center(Offset.zero);
+    final origin=center ?? size.center(Offset.zero);
     final paint=Paint()..color=color.withValues(alpha:(1-t)*.8);
     final distance=math.min(size.width,size.height)*(.12+.34*t);
     for(var i=0;i<12;i++) {
       final angle=i*math.pi*2/12;
-      final p=center+Offset(math.cos(angle),math.sin(angle))*distance;
+      final p=origin+Offset(math.cos(angle),math.sin(angle))*distance;
       canvas.drawCircle(p,(1-t)*3+1,paint);
       if(i%2==0) canvas.drawLine(p,p+Offset(math.cos(angle),math.sin(angle))*10*(1-t),paint..strokeWidth=2);
     }
   }
-  @override bool shouldRepaint(covariant _BurstPainter old) => old.color!=color || old.animation!=animation;
+  @override bool shouldRepaint(covariant _BurstPainter old) => old.color!=color || old.animation!=animation || old.center!=center;
 }
 
 /// Counts taps and deliberate reversals without swallowing gestures from its child.
 class StrokeInteraction extends StatefulWidget {
-  const StrokeInteraction({super.key,required this.child,required this.onStroke,this.onTap,this.allowTap=true,this.onStrokeMove,this.onStrokeEnd});
+  const StrokeInteraction({super.key,required this.child,required this.onStroke,this.onTap,this.allowTap=true,this.onStrokeMove,this.onStrokeEnd,this.onTapPosition});
   final Widget child;final VoidCallback onStroke;final VoidCallback? onTap;final bool allowTap;
   /// Visual-only movement callbacks; they do not change stroke counting.
   final ValueChanged<Offset>? onStrokeMove;
   final VoidCallback? onStrokeEnd;
+  final ValueChanged<Offset>? onTapPosition;
   @override State<StrokeInteraction> createState()=>_StrokeInteractionState();
 }
 class _StrokeInteractionState extends State<StrokeInteraction> {
@@ -113,7 +116,7 @@ class _StrokeInteractionState extends State<StrokeInteraction> {
     direction=direction==null?d:direction!+d;segment+=d.distance;
     if(direction!.distance<1)direction=d;
   }
-  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if (segment>=18) {widget.onStroke();} else if (widget.allowTap && !counted) {(widget.onTap ?? widget.onStroke)();} pointer=null;widget.onStrokeEnd?.call();}
+  void up(PointerUpEvent e){if(pointer!=e.pointer)return;if (segment>=18) {widget.onStroke();} else if (widget.allowTap && !counted) {widget.onTapPosition?.call(e.localPosition); (widget.onTap ?? widget.onStroke)();} pointer=null;widget.onStrokeEnd?.call();}
   void cancel(PointerCancelEvent e){if(pointer!=e.pointer)return;pointer=null;widget.onStrokeEnd?.call();}
   @override Widget build(BuildContext context)=>Listener(behavior:HitTestBehavior.opaque,onPointerDown:down,onPointerMove:move,onPointerUp:up,onPointerCancel:cancel,child:widget.child);
 }

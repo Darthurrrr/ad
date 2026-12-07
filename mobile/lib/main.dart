@@ -123,6 +123,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
   bool _hidden = false, _routeActive = true, _foreground = true;
   ModalRoute<dynamic>? _route;
   bool _petting = false;
+  Offset? _tapPosition;
   DateTime? _lastPetSound;
 
   @override void initState() {
@@ -184,7 +185,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
   }
   void _endPetStretch() { _strokeStretch.reverse(); }
   void _petInteraction({required bool stroking}) {
-    _petting = stroking;
+    setState(() { _petting = stroking; });
     s.affection++; s.update();
     _petPulse.forward(from:0);
     final now = DateTime.now();
@@ -282,22 +283,46 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
         Expanded(child:GestureDetector(onTap:()=>_profile(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,overflow:TextOverflow.ellipsis,maxLines:1,style:const TextStyle(fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:5)])),Text('${s.playerXp} / ${100+s.playerLevel*25} XP',overflow:TextOverflow.ellipsis,maxLines:1,style:const TextStyle(fontSize:10,shadows:[Shadow(color:Colors.black,blurRadius:5)]))])))),
         ResourceCapsule(icon:'coin_icon.png',value:s.coins,onTap:()=>open(context,'Магазин')),const SizedBox(width:4),ResourceCapsule(icon:'summon/diamond.png',value:s.gems,onTap:()=>open(context,'Магазин')),for(final e in [('Почта',Icons.mail),('Календарь',Icons.calendar_month),('Настройки',Icons.settings)]) Stack(clipBehavior:Clip.none,children:[IconButton(tooltip:e.$1,onPressed:()=>open(context,e.$1),icon:Icon(e.$2)),if((e.$1=='Календарь' && !s.dailyClaimed) || (e.$1=='Почта' && s.hasMailReward)) Positioned(right:4,top:3,child:CircleAvatar(key:ValueKey(e.$1=='Почта'?'mail-badge':'checkin-badge'),radius:7,backgroundColor:Colors.red,child:const Text('!',style:TextStyle(color:Colors.white,fontSize:9))))])]))),
       Positioned(left:8,top:60,bottom:65,child:_hud(SingleChildScrollView(child:Column(children:[for(final e in [('События',Icons.auto_awesome),('Задания',Icons.assignment),('Достижения',Icons.emoji_events),('Аналитика',Icons.bar_chart)]) SidebarButton(label:e.$1,icon:e.$2,showBadge:e.$1=='Задания'?(s.dailyQuestReady(DateTime.now())||(s.gamesPlayed>=3 && !s.claimedQuests.contains('games'))||(s.lastAccuracy>=80 && !s.claimedQuests.contains('accuracy'))||(s.affection>=5 && !s.claimedQuests.contains('pet'))):e.$1=='События'?(s.canClaimCheckin(DateTime.now())||(FestivalWindow(DateTime.now()).active && s.festivalGames(DateTime.now())>=3 && s.festivalClaimed!=FestivalWindow(DateTime.now()).key)||s.weeklyRewardReady(DateTime.now())):false,onTap:()=>open(context,e.$1),width:min(118.0,box.maxWidth*.18))])))),
-      Positioned(right:8,top:60,width:min(205.0,box.maxWidth*.25),child:_hud(KeyedSubtree(key:const ValueKey('home-event-entry'),child:s.eventAvailable(DateTime.now())
-        ? (s.eventHero(DateTime.now())=='stella' ? IconAsset('home/event_banner.png',()=>open(context,'Призыв'),width:min(205.0,box.maxWidth*.25)) : GestureDetector(onTap:()=>open(context,'Призыв'),child:Image.asset('assets/backgrounds/${s.eventHero(DateTime.now())}_banner.png',fit:BoxFit.contain)))
-        : InkWell(onTap:()=>open(context,'Призыв'),child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xdd302047),borderRadius:BorderRadius.circular(14)),child:const Text('Особое событие\nОжидается новый герой',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontWeight:FontWeight.bold))))))),
-      Positioned(left:box.maxWidth*.26,right:box.maxWidth*.26,top:55,bottom:55,child:Column(children:[Expanded(child:LayoutBuilder(builder:(context, constraints) => Center(child: SlashEffectOverlay(enabled:s.particles,glowColor:underwater?const Color(0xffffc38a):const Color(0xffbdabff), child:StrokeInteraction(key:const ValueKey('pet'), onStroke:()=>_petInteraction(stroking:true), onTap:()=>_petInteraction(stroking:false), onStrokeMove:_movePetStretch, onStrokeEnd:_endPetStretch, child:SizedBox.square(dimension:min(constraints.maxWidth, constraints.maxHeight), child:Stack(alignment:Alignment.center,children:[Positioned(bottom:0,left:20,right:20,child:Container(height:16,decoration:BoxDecoration(borderRadius:BorderRadius.circular(50),gradient:RadialGradient(colors:[Colors.black.withValues(alpha:.48),Colors.transparent])))),
+      Positioned(right:8,top:60,width:min(205.0,box.maxWidth*.25),child:_hud(KeyedSubtree(key:const ValueKey('home-event-entry'),child:HomeSummonEventButton(
+        hero:s.eventAvailable(DateTime.now()) ? s.eventHero(DateTime.now()) : null,
+        onTap:()=>open(context,'Призыв'))))),
+      Positioned(left:box.maxWidth*.26,right:box.maxWidth*.26,top:55,bottom:55,child:Column(children:[Expanded(child:LayoutBuilder(builder:(context, constraints) => Center(child: SlashEffectOverlay(enabled:s.particles,glowColor:underwater?const Color(0xffffc38a):const Color(0xffbdabff), child:StrokeInteraction(key:const ValueKey('pet'), onStroke:()=>_petInteraction(stroking:true), onTapPosition:(position)=>_tapPosition=position, onTap:()=>_petInteraction(stroking:false), onStrokeMove:_movePetStretch, onStrokeEnd:_endPetStretch, child:SizedBox.square(dimension:min(constraints.maxWidth, constraints.maxHeight), child:Stack(alignment:Alignment.center,children:[Positioned(bottom:0,left:20,right:20,child:Container(height:16,decoration:BoxDecoration(borderRadius:BorderRadius.circular(50),gradient:RadialGradient(colors:[Colors.black.withValues(alpha:.48),Colors.transparent])))),
         if(s.particles) Positioned.fill(child:IgnorePointer(child:Container(decoration:BoxDecoration(gradient:RadialGradient(radius:.65,colors:[Color(0xffc2a4ff).withValues(alpha:.05+s.stage*.045),Colors.transparent]))))),
         if(s.particles && s.stage>0) Positioned.fill(child:EvolutionHalo(stage:s.stage)),
         if(s.particles && !underwater) Positioned.fill(child:PetWindAura(stage:s.stage)),
-        Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018 + sin(_petPulse.value*pi)*(_petting ? .045 : -.025),child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:PetStrokeStretch(strength:_strokeStretch,direction:_strokeDirection,child:Stack(fit:StackFit.expand,children:[if(s.pet.id=='daffnia') FloatingJelly(asset:s.pet.image(s.stage),enabled:s.particles) else PetBlinkFace(pet:s.pet,stage:s.stage,enabled:_routeActive && _foreground),if(s.particles && !blinkingPets.contains(s.pet.id)) PetEyeSparkle(petId:s.pet.id,stage:s.stage)]))))),
+        Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018 + sin(_petPulse.value*pi)*(_petting ? 0 : -.025),child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:PetStrokeStretch(strength:_strokeStretch,direction:_strokeDirection,child:Stack(fit:StackFit.expand,children:[if(s.pet.id=='daffnia') FloatingJelly(asset:s.pet.image(s.stage),enabled:s.particles) else PetBlinkFace(pet:s.pet,stage:s.stage,enabled:_routeActive && _foreground),if(s.particles && !blinkingPets.contains(s.pet.id)) PetEyeSparkle(petId:s.pet.id,stage:s.stage)]))))),
         if(s.particles) Positioned.fill(child:SparkleField(key:ValueKey('pet-aura-${s.stage}'),count:7+s.stage*4,color:const Color(0xffffe3ae),night:true,bright:true)),
         if(s.particles && _petting) Positioned.fill(child:PetHearts(animation:_petPulse)),
-        if(s.particles && !_petting) SparkleBurst(animation:_petPulse,color:const Color(0xffffd5ea))])))))))])),
+        if(s.particles && !_petting) SparkleBurst(animation:_petPulse,color:const Color(0xffffd5ea),center:_tapPosition)])))))))])),
       Positioned(bottom:0,left:8,right:min(128.0,box.maxWidth*.19)+12,child:_hud(Row(mainAxisAlignment:MainAxisAlignment.center,children:[for(final e in [('Коллекция','19_collection.png'),('Магазин','20_shop.png'),('Игры','21_games.png'),('Инвентарь','22_inventory.png'),('Эволюция','23_evolution.png')]) Flexible(child:IconAsset(e.$2,()=>open(context,e.$1),width:100))]))),
       Positioned(right:8,bottom:4,child:_hud(GoldenBreath(enabled:s.particles,child:IconAsset('24_play.png',()=>Navigator.push(context,ValleyPageRoute<void>(builder:(_)=>JourneyScreen(state:s,play:play))),key:const ValueKey('home-start'),width:min(120.0,box.maxWidth*.17))))),
     ]))) ])));
   });
   void _profile(BuildContext context) { play('soft_ui'); showDialog<void>(context:context,builder:(_)=>ProfileDialog(state:s)); }
+}
+/// One consistent event button; only the artwork inside changes with the hero.
+class HomeSummonEventButton extends StatelessWidget {
+  const HomeSummonEventButton({super.key, required this.hero, required this.onTap});
+  final String? hero;
+  final VoidCallback onTap;
+  @override Widget build(BuildContext context) => Semantics(
+    button: true, label: 'Открыть событие призыва',
+    child: GestureDetector(
+      key: const ValueKey('summon-event-button'),
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AspectRatio(aspectRatio: 2.18, child: Container(
+        decoration: BoxDecoration(borderRadius:BorderRadius.circular(14),boxShadow:const [BoxShadow(color:Colors.black54,blurRadius:7,offset:Offset(0,3))]),
+        child: ClipRRect(borderRadius:BorderRadius.circular(14),child: Stack(fit:StackFit.expand,children:[
+          const ColoredBox(color:Color(0xff281438)),
+          if(hero != null) Image.asset('assets/backgrounds/${hero}_banner.png',key:const ValueKey('summon-event-art'),fit:BoxFit.cover),
+          const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.bottomCenter,end:Alignment.topCenter,colors:[Color(0xee1b0b31),Colors.transparent]))),
+          Positioned(left:8,right:8,bottom:6,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(hero == null ? 'СОБЫТИЕ СКОРО' : 'СОБЫТИЕ · ПРИЗЫВ',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:4)])))),
+          IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xffdbb9f2),width:2)))),
+        ])),
+      )),
+    ),
+  );
 }
 class IconAsset extends StatelessWidget {const IconAsset(this.asset,this.onTap,{super.key,this.width=75}); final String asset;final VoidCallback onTap;final double width; @override Widget build(BuildContext context)=>InkWell(onTap:onTap,child:Image.asset('assets/ui/$asset',width:width,fit:BoxFit.contain));}
 

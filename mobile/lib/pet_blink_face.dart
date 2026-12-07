@@ -19,14 +19,22 @@ class _PetBlinkFaceState extends State<PetBlinkFace> {
   Timer? _timer;
   bool _closed = false;
   bool get _canBlink => widget.enabled && blinkingPets.contains(widget.pet.id);
+  int _generation = 0;
   void _schedule() {
     _timer?.cancel();
+    final generation = ++_generation;
     if (!_canBlink) return;
-    _timer = Timer(Duration(milliseconds: 3000 + _random.nextInt(4000)), () {
-      if (!mounted || !_canBlink) return;
+    _timer = Timer(Duration(milliseconds: 2500 + _random.nextInt(3000)), () async {
+      if (!mounted || !_canBlink || generation != _generation) return;
+      final asset = widget.pet.image(widget.stage).replaceFirst('.png', '_blink.png');
+      var failed = false;
+      // Wait for decoding before starting the short closed-eye interval.
+      await precacheImage(AssetImage(asset), context, onError: (_, __) { failed = true; });
+      if (!mounted || !_canBlink || generation != _generation) return;
+      if (failed) { _schedule(); return; }
       setState(() => _closed = true);
-      _timer = Timer(const Duration(milliseconds: 140), () {
-        if (!mounted) return;
+      _timer = Timer(const Duration(milliseconds: 240), () {
+        if (!mounted || generation != _generation) return;
         setState(() => _closed = false);
         _schedule();
       });
@@ -40,16 +48,15 @@ class _PetBlinkFaceState extends State<PetBlinkFace> {
       _schedule();
     }
   }
-  @override void dispose() { _timer?.cancel(); super.dispose(); }
+  @override void dispose() { _generation++; _timer?.cancel(); super.dispose(); }
   @override Widget build(BuildContext context) {
     final original = widget.pet.image(widget.stage);
     final asset = _closed && _canBlink ? original.replaceFirst('.png', '_blink.png') : original;
-    return Image.asset(asset, key: const ValueKey('pet-face'), fit: BoxFit.contain, alignment: Alignment.bottomCenter);
+    return Image.asset(asset, key: const ValueKey('pet-face'), fit: BoxFit.contain, alignment: Alignment.bottomCenter, gaplessPlayback: true);
   }
 }
 
-/// Stretch along the current swipe, anchored on the opposite side so the
-/// effect has a direction without moving the pet around the screen.
+/// A small bend follows the swipe; the feet remain anchored in place.
 class PetStrokeStretch extends StatelessWidget {
   const PetStrokeStretch({super.key, required this.strength, required this.direction, required this.child});
   final Animation<double> strength;
@@ -61,15 +68,15 @@ class PetStrokeStretch extends StatelessWidget {
     child: child,
     builder: (context, child) {
       final d = direction.value;
-      final amount = .045 * strength.value;
+      final amount = strength.value;
+      // Above the bottom anchor, negative x/y shear moves the top to the right.
+      // Vertical swipes lengthen upward or compress downward, without translation.
       final matrix = Matrix4.identity()
-        ..setEntry(0, 0, 1 + amount * d.dx * d.dx)
-        ..setEntry(0, 1, amount * d.dx * d.dy)
-        ..setEntry(1, 0, amount * d.dx * d.dy)
-        ..setEntry(1, 1, 1 + amount * d.dy * d.dy);
+        ..setEntry(0, 1, -.065 * d.dx * amount)
+        ..setEntry(1, 1, 1 - .055 * d.dy * amount);
       return Transform(
         key: const ValueKey('pet-stroke-stretch'),
-        alignment: Alignment(-d.dx, -d.dy),
+        alignment: Alignment.bottomCenter,
         transform: matrix,
         child: child,
       );
