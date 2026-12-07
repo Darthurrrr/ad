@@ -40,9 +40,11 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
   bool _hasSensor = false, _foreground = true, _routeCurrent = true, _reduceMotion = false, _preparing = false;
   int _generation = 0;
   String? get _scene => parallaxLayers[widget.asset];
+  // Travel is a fraction of the shorter viewport side, so a small window
+  // cannot expose the edge and a larger screen still shows visible movement.
   List<(String, double)> get _planes => _scene == 'journey_moonlit'
-    ? const [('far', 1.0), ('moon', 3.0), ('middle', 6.0), ('front', 10.0)]
-    : const [('far', 2.0), ('middle', 5.0), ('front', 9.0)];
+    ? const [('far', .009), ('moon', .016), ('middle', .034), ('front', .060)]
+    : const [('far', .012), ('middle', .030), ('front', .055)];
 
   @override void initState() { super.initState(); final lifecycle = WidgetsBinding.instance.lifecycleState; _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed; WidgetsBinding.instance.addObserver(this); }
   @override void didChangeDependencies() {
@@ -91,8 +93,8 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
     if (value==null) return;
     _origin ??= value;
     // Initial phone orientation is neutral; smooth noise and limit movement.
-    final target = Offset(((value.dx - _origin!.dx) / 4).clamp(-1.0, 1.0).toDouble(),
-      ((value.dy - _origin!.dy) / 4).clamp(-1.0, 1.0).toDouble());
+    final target = Offset(((value.dx - _origin!.dx) / 3).clamp(-1.0, 1.0).toDouble(),
+      ((value.dy - _origin!.dy) / 3).clamp(-1.0, 1.0).toDouble());
     final next = Offset.lerp(_tilt, target, .18)!;
     if (!_hasSensor || (next - _tilt).distance > .003) {
       setState(() { _hasSensor = true; _tilt = next; });
@@ -111,16 +113,20 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
       return Stack(fit:StackFit.expand,children:[original,IgnorePointer(child:widget.skyEffect!)]);
     }
     final scene = _scene!;
-    return ClipRect(child: Stack(fit: StackFit.expand, children: [
-      for (final layer in _planes) ...[
-        Positioned.fill(child: Transform.translate(
-          key: ValueKey('parallax-${layer.$1}'),
-          offset: Offset(-_tilt.dx * layer.$2, _tilt.dy * layer.$2 * .55),
-          child: Transform.scale(scale: 1.06, child: Image.asset('assets/parallax/${scene}_${layer.$1}.png', fit: BoxFit.cover, alignment: widget.alignment)),
-        )),
-        if (layer.$1 == 'far' && widget.skyEffect != null)
-          Positioned.fill(child:IgnorePointer(child:widget.skyEffect!)),
-      ],
-    ]));
+    return LayoutBuilder(builder:(context,constraints) {
+      final shortest=constraints.biggest.shortestSide;
+      final extent=shortest.isFinite ? shortest : 0.0;
+      return ClipRect(child: Stack(fit: StackFit.expand, children: [
+        for (final layer in _planes) ...[
+          Positioned.fill(child: Transform.translate(
+            key: ValueKey('parallax-${layer.$1}'),
+            offset: Offset(-_tilt.dx * layer.$2 * extent, _tilt.dy * layer.$2 * extent * .55),
+            child: Transform.scale(scale: 1.06, child: Image.asset('assets/parallax/${scene}_${layer.$1}.png', fit: BoxFit.cover, alignment: widget.alignment)),
+          )),
+          if (layer.$1 == 'far' && widget.skyEffect != null)
+            Positioned.fill(child:IgnorePointer(child:widget.skyEffect!)),
+        ],
+      ]));
+    });
   }
 }

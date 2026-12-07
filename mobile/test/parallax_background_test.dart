@@ -72,6 +72,49 @@ void main() {
     expect(samples.hasListener, false);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('stronger movement scales to screens and panels without exposing the far edge', (tester) async {
+    tester.view.physicalSize=const Size(1000,600);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    for (final asset in ['assets/backgrounds/sunlit_valley.png', 'assets/backgrounds/journey_moonlit.png']) {
+    final frontFactor=asset.contains('journey') ? .060 : .055;
+    for (final size in [const Size(900,420),const Size(720,360),const Size(180,90),const Size(360,600)]) {
+      final samples=StreamController<Offset>.broadcast();
+      await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(child:SizedBox.fromSize(size:size,child:
+        ParallaxBackground(asset:asset,enabled:true,samples:samples.stream))))));
+      for (var i=0;i<50 && !samples.hasListener;i++) {await tester.pump(const Duration(milliseconds:100));}
+      expect(samples.hasListener,true);
+      samples.add(Offset.zero);await tester.pump();
+      for (var i=0;i<45;i++) {samples.add(const Offset(1,0));await tester.pump();}
+      final moderateMatrix=tester.widget<Transform>(find.byKey(const ValueKey('parallax-front'))).transform;
+      final moderate=moderateMatrix.entry(0,3).abs();
+      expect(moderate,greaterThan(size.shortestSide*frontFactor*.30));
+      expect(moderate,lessThan(size.shortestSide*frontFactor*.34));
+      for (var i=0;i<45;i++) {samples.add(const Offset(3,3));await tester.pump();}
+      Offset offset(String layer) {
+        final matrix=tester.widget<Transform>(find.byKey(ValueKey('parallax-$layer'))).transform;
+        return Offset(matrix.entry(0,3),matrix.entry(1,3));
+      }
+      final front=offset('front'),middle=offset('middle'),far=offset('far');
+      expect(front.dx,lessThan(0));expect(front.dy,greaterThan(0));
+      expect(front.dx.abs(),greaterThan(size.shortestSide*.05));
+      expect(front.dx.abs(),lessThanOrEqualTo(size.shortestSide*frontFactor));
+      expect(middle.dx.abs(),greaterThan(far.dx.abs()));
+      // 1.06 scale provides 3% overscan on each edge; the far plane
+      // remains inside that margin for every clamped sensor value.
+      expect(far.dx.abs(),lessThan(size.shortestSide*.03));
+      expect(far.dy.abs(),lessThan(size.shortestSide*.03));
+      for (var i=0;i<60;i++) {samples.add(const Offset(-8,-8));await tester.pump();}
+      expect(offset('front').dx,greaterThan(size.shortestSide*.05));
+      expect(offset('front').dy,lessThan(0));
+      expect(offset('far').dx.abs(),lessThan(size.shortestSide*.03));
+      expect(offset('far').dy.abs(),lessThan(size.shortestSide*.03));
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(samples.hasListener,false);
+      await samples.close();
+    }
+    }
+  });
+
   testWidgets('covered routes and paused app release the motion listener', (tester) async {
     final samples = StreamController<Offset>.broadcast();
     addTearDown(samples.close);
