@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lunar_valley/app_theme.dart';
 import 'package:lunar_valley/games.dart';
 import 'package:lunar_valley/model.dart';
+import 'package:lunar_valley/parallax_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main(){
@@ -16,6 +17,13 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:GameScreen(state:state,game:game,play:(_){})));
     await tester.pump();
   }
+  testWidgets('training panel has the prepared background and honours the preference', (tester) async {
+    state.backgroundMotion=false;await showGame(tester,'wind');
+    final bg=tester.widget<ParallaxBackground>(find.byKey(const ValueKey('panel-background-art')));
+    expect(bg.asset,'assets/backgrounds/training_art.jpg');expect(bg.enabled,false);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Начать')).onPressed,isNotNull);
+    expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('old wind deadline cannot penalize the next round', (tester) async {
     await showGame(tester,'wind');
     await tester.tap(find.text('Начать'));await tester.pump();

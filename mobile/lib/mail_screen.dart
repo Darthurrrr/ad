@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'model.dart';
 import 'ornate_ui.dart';
@@ -26,7 +27,7 @@ class _MailScreenState extends State<MailScreen> {
     final found=letters.where((m)=>m.id==selected);
     final current=found.isEmpty?null:found.first;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/inventory_art.jpg',fit:BoxFit.cover),const ColoredBox(color:Color(0xdc160d2b)),
+      ParallaxBackground(asset:'assets/backgrounds/inventory_art.jpg',enabled:s.backgroundMotion),const ColoredBox(color:Color(0xdc160d2b)),
       SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
         Row(children:[IconButton(tooltip:'Назад',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back)),const Text('ПОЧТА',style:TextStyle(color:ValleyColors.gold,fontSize:20,fontWeight:FontWeight.w900)),const Spacer(),Text('Писем: ${letters.length}',style:const TextStyle(color:ValleyColors.muted))]),
         Expanded(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[

@@ -39,3 +39,46 @@ for name, notes in SOUNDS.items():
     with wave.open(str(ROOT / f'{name}.wav'), 'wb') as out:
         out.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
         out.writeframes(b''.join(samples))
+
+# Individual short, synthetic cues. Each profile has its own rhythm, pitch and
+# timbre; these are game sounds, not recordings of the corresponding animal.
+# (start, duration, start frequency, end frequency, volume)
+INDIVIDUAL = {
+    'shadow_cat': ([(0,.19,410,690,.24),(.15,.23,690,370,.23)], .40, 5.5),
+    'velvet_cat': ([(0,.12,620,840,.19),(.14,.26,760,450,.21)], .20, 7.0),
+    'sun_lion': ([(0,.28,260,420,.23),(.20,.22,400,245,.19)], .65, 3.5),
+    'cloud_fox': ([(0,.10,900,1180,.18),(.13,.18,1050,760,.19)], .22, 6.5),
+    'kitsune': ([(0,.13,700,1060,.20),(.17,.12,1130,820,.19),(.30,.15,940,570,.16)], .43, 5.0),
+    'fosmerin': ([(0,.16,640,430,.20),(.15,.10,1050,680,.16),(.27,.18,800,490,.17)], .14, 4.0),
+    'moss_turtle': ([(0,.27,260,370,.22),(.24,.18,310,230,.17)], .50, 2.5),
+    'wood_mouse': ([(0,.09,1420,1880,.17),(.11,.10,1700,1250,.16),(.24,.09,1510,1750,.14)], .12, 7.5),
+    'forest_raccoon': ([(0,.14,470,680,.19),(.16,.16,610,390,.19),(.34,.11,530,720,.14)], .48, 5.0),
+    'paf': ([(0,.18,350,510,.22),(.20,.14,480,310,.18),(.37,.10,410,340,.14)], .32, 4.0),
+    'river_otter': ([(0,.10,820,1120,.19),(.12,.10,1030,1340,.17),(.24,.18,1160,760,.19)], .30, 8.0),
+    'tide_axolotl': ([(0,.12,690,300,.20),(.13,.12,920,420,.18),(.27,.15,770,310,.16)], .10, 4.5),
+    'water_drop': ([(0,.12,1150,380,.20),(.15,.11,950,320,.16)], .08, 3.0),
+    'tide_wisp': ([(0,.14,850,440,.17),(.10,.20,1260,680,.13),(.25,.15,1040,520,.15)], .28, 5.0),
+    'neri': ([(0,.20,480,800,.17),(.12,.19,720,1080,.14),(.26,.18,900,620,.14)], .18, 4.0),
+    'moss_wisp': ([(0,.30,520,600,.17),(.13,.26,780,900,.12),(.28,.20,1040,1100,.08)], .32, 2.0),
+    'daffnia': ([(0,.32,430,650,.17),(.11,.30,860,1100,.11),(.26,.23,1290,1320,.08)], .08, 3.0),
+    'ember_wisp': ([(0,.14,420,750,.18),(.12,.12,690,980,.14),(.27,.20,540,870,.15)], .48, 7.0),
+    'flamme': ([(0,.24,310,610,.20),(.08,.22,640,890,.13),(.24,.17,820,560,.12)], .55, 4.5),
+}
+for pet, (notes, harmonic, vibrato) in INDIVIDUAL.items():
+    duration = max(start + length for start, length, *_ in notes) + .035
+    samples = []
+    for i in range(int(duration * RATE)):
+        t = i / RATE
+        value = 0.0
+        for start, length, f0, f1, volume in notes:
+            local = t - start
+            if 0 <= local < length:
+                fade = min(1, local / .015, (length - local) / .055)
+                phase = 2 * math.pi * (f0 * local + (f1-f0) * local * local / (2 * length))
+                phase += .22 * math.sin(2 * math.pi * vibrato * local)
+                tone = (math.sin(phase) + harmonic * math.sin(2 * phase)) / (1 + harmonic)
+                value += volume * fade * tone
+        samples.append(struct.pack('<h', int(max(-.9, min(.9, value)) * 32767)))
+    with wave.open(str(ROOT / f'pet_{pet}.wav'), 'wb') as out:
+        out.setparams((1, 2, RATE, 0, 'NONE', 'not compressed'))
+        out.writeframes(b''.join(samples))

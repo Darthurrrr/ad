@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lunar_valley/app_theme.dart';
 import 'package:lunar_valley/model.dart';
 import 'package:lunar_valley/profile_dialog.dart';
+import 'package:lunar_valley/parallax_background.dart';
 import 'package:lunar_valley/ornate_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -16,6 +17,10 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:Builder(builder:(context)=>Scaffold(body:TextButton(onPressed:()=>showDialog<void>(context:context,builder:(_)=>ProfileDialog(state:state)),child:const Text('Открыть'))))));
     await tester.tap(find.text('Открыть'));await tester.pump(const Duration(milliseconds:400));
+    final bg=tester.widget<ParallaxBackground>(find.byKey(const ValueKey('profile-background-art')));
+    expect(bg.enabled,true);expect(bg.asset,'assets/backgrounds/collection_art.jpg');
+    state.backgroundMotion=false;state.update();await tester.pump();
+    expect(tester.widget<ParallaxBackground>(find.byKey(const ValueKey('profile-background-art'))).enabled,false);
     expect(find.byType(ProfileAvatarFrame),findsWidgets);expect(find.byType(LevelBadge),findsOneWidget);
     expect(find.byWidgetPredicate((w)=>w is Image && w.image is AssetImage && ((w.image as AssetImage).assetName=='assets/ui/profile_frame_art.png' || (w.image as AssetImage).assetName=='assets/ui/level_badge_art.png')),findsNothing);
     await tester.enterText(find.byType(TextField),'Луна');

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'background_motion_scope.dart';
+import 'parallax_background.dart';
 
 abstract final class ValleyColors {
   static const panel = Color(0xff241a3e);
@@ -45,19 +47,30 @@ class RoundedGameFrame extends StatelessWidget {
 }
 
 class ValleyPanel extends StatelessWidget {
-  const ValleyPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.art});
+  const ValleyPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.art, this.backgroundMotion});
   final Widget child;
   final EdgeInsets padding;
   final String? art;
-  @override Widget build(BuildContext context) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[ValleyColors.panelTop,ValleyColors.panel]),
-      image:art==null?null:DecorationImage(image:AssetImage(art!),fit:BoxFit.cover,colorFilter:const ColorFilter.mode(Color(0xbb160c2b),BlendMode.darken)),
-      borderRadius: BorderRadius.circular(20), border: Border.all(color:ValleyColors.border.withValues(alpha:.7)),
-      boxShadow: const [BoxShadow(color:Color(0x990b0618), blurRadius:24, offset:Offset(0,8))],
-    ), child:child,
-  );
+  /// Explicit state for screens that are also embedded outside ValleyApp.
+  final bool? backgroundMotion;
+  @override Widget build(BuildContext context) {
+    final border=Border.all(color:ValleyColors.border.withValues(alpha:.7));
+    final corners=BorderRadius.circular(20);
+    const gradient=LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[ValleyColors.panelTop,ValleyColors.panel]);
+    const shadows=[BoxShadow(color:Color(0x990b0618),blurRadius:24,offset:Offset(0,8))];
+    if(art==null) return Container(padding:padding,decoration:BoxDecoration(
+      gradient:gradient,borderRadius:corners,border:border,boxShadow:shadows),child:child);
+    final enabled=backgroundMotion ?? BackgroundMotionScope.enabledOf(context);
+    // The background alone is clipped. The complete rounded border is painted
+    // above it, while controls retain the same constraints and hit testing.
+    return DecoratedBox(decoration:BoxDecoration(gradient:gradient,borderRadius:corners,boxShadow:shadows),child:Stack(children:[
+      Positioned.fill(child:ClipRRect(borderRadius:corners,child:IgnorePointer(child:ColorFiltered(
+        colorFilter:const ColorFilter.mode(Color(0xbb160c2b),BlendMode.darken),
+        child:ParallaxBackground(key:const ValueKey('panel-background-art'),asset:art!,enabled:enabled),
+      )))),
+      Container(key:const ValueKey('panel-art-border'),padding:padding,decoration:BoxDecoration(borderRadius:corners,border:border),child:child),
+    ]));
+  }
 }
 
 class ValleyDialog extends StatelessWidget {

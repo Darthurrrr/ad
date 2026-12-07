@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lunar_valley/model.dart';
+import 'package:lunar_valley/parallax_background.dart';
 import 'package:lunar_valley/prologue_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -102,6 +103,16 @@ void main() {
     state.prologueStep=10;state.eggs=1;state.update();await tester.pump();await tester.pump();expect(voice.playing,isFalse);
     for(final step in [12,13,14]) {state.prologueStep=step;state.update();await tester.pump();await tester.pump();expect(voice.events,contains('play:$step'));}
     await tester.pumpWidget(const SizedBox.shrink());await tester.pump();expect(voice.events,contains('dispose'));
+  });
+  testWidgets('wake panorama uses the motion preference without changing Nova', (tester) async {
+    tester.view.physicalSize=const Size(900,450);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home:WakeScene(sound:false,particles:false,backgroundMotion:false,onFinished:(){})));
+    await tester.pump();
+    final scene=tester.widget<ParallaxBackground>(find.byKey(const ValueKey('wake-background')));
+    expect(scene.asset,'assets/backgrounds/prologue_world.png');expect(scene.enabled,false);
+    expect(find.byKey(const ValueKey('home-background-art')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('Nova remains visible in the panorama before dialogue', (tester) async {
     tester.view.physicalSize=const Size(900,450);tester.view.devicePixelRatio=1;

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'effects.dart';
 import 'model.dart';
@@ -25,8 +26,8 @@ class CheckinEventScreen extends StatelessWidget {
     final festival=FestivalWindow(now);
     final festivalReady=festival.active && state.festivalGames(now)>=3 && state.festivalClaimed!=festival.key;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
-      const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xd922153c),Color(0xb8262051),Color(0xe31b1237)]))),
+      ParallaxBackground(asset:'assets/backgrounds/quest_moon_valley.png',enabled:state.backgroundMotion),
+      const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x6622153c),Color(0x77262051),Color(0xa31b1237)]))),
       if(state.particles) const SparkleField(count:12,color:Color(0xffffe1b0)),
       SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),child:Column(children:[
         SizedBox(height:40,child:Row(children:[
@@ -37,7 +38,7 @@ class CheckinEventScreen extends StatelessWidget {
         Expanded(child:LayoutBuilder(builder:(context,box){
           final side=math.min(160.0,math.max(105.0,box.maxWidth*.20));
           return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            SizedBox(width:side,child:Container(decoration:BoxDecoration(color:const Color(0xd333294f),borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0x889c8bb7))),child:ListView(padding:const EdgeInsets.all(5),children:[
+            SizedBox(width:side,child:Container(decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xdd3e2164),Color(0xdd1c1038)]),borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xffb697e5)),boxShadow:const [BoxShadow(color:Color(0x8809001a),blurRadius:9)]),child:ListView(padding:const EdgeInsets.all(5),children:[
               _tab(0,'Лунный фестиваль',Icons.nights_stay,festivalReady),
               _tab(1,'Звёздная неделя',Icons.auto_awesome,state.weeklyRewardReady(now)),
               _tab(2,'Семь подарков',Icons.card_giftcard,available!=null),
@@ -48,10 +49,10 @@ class CheckinEventScreen extends StatelessWidget {
               return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 if(heroWidth>0) SizedBox(width:heroWidth,child:Align(alignment:Alignment.bottomCenter,child:Image.asset('assets/ui/nova/nova_large.png',key:const ValueKey('checkin-nova'),fit:BoxFit.contain))),
                 Expanded(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(3,2,3,8),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  const Text('Семь подарков долины',style:TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:6)])),
+                  const Center(child:Text('Семь подарков долины',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,fontSize:21,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black,blurRadius:6)]))),
                   const SizedBox(height:2),
-                  Text(available!=null?'Сегодня доступен подарок · день $available':'Следующий подарок завтра · ${festivalCountdown(DateTime(now.year,now.month,now.day+1).difference(now))}',style:const TextStyle(color:Color(0xffffdf9e),fontSize:11,fontWeight:FontWeight.bold)),
-                  const Text('Заходи каждый день: после пропуска цепочка начинается заново.',style:TextStyle(color:Color(0xffe7dcf0),fontSize:10)),
+                  Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:3),decoration:BoxDecoration(color:const Color(0xaa25133f),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0xffbd91dd))),child:Text(available!=null?'Сегодня доступен подарок · день $available':'Следующий подарок завтра · ${festivalCountdown(DateTime(now.year,now.month,now.day+1).difference(now))}',style:const TextStyle(color:Color(0xffffdf9e),fontSize:11,fontWeight:FontWeight.bold)))),
+                  const Center(child:Text('Заходи каждый день: после пропуска цепочка начинается заново.',textAlign:TextAlign.center,style:TextStyle(color:Color(0xffe7dcf0),fontSize:10))),
                   const SizedBox(height:7),
                   LayoutBuilder(builder:(context,grid){
                     final cellHeight=math.max(70.0,math.min(100.0,(box.maxHeight-100)/2));
@@ -79,10 +80,13 @@ class CheckinEventScreen extends StatelessWidget {
   }
   Widget _tab(int index,String title,IconData icon,bool hasReward){
     final selected=index==2;
-    return Padding(padding:const EdgeInsets.only(bottom:4),child:Material(color:selected?const Color(0xffe0d1bb):Colors.transparent,borderRadius:BorderRadius.circular(9),child:InkWell(
-      key:ValueKey(index==0?'event-festival':index==1?'event-weekly':'event-checkin'),borderRadius:BorderRadius.circular(9),onTap:()=>onSelectEvent(index),
-      child:Padding(padding:const EdgeInsets.symmetric(horizontal:7,vertical:9),child:Row(children:[
-        Icon(icon,size:17,color:selected?const Color(0xff4b365b):ValleyColors.gold),const SizedBox(width:5),
+    return Padding(padding:const EdgeInsets.only(bottom:5),child:Material(color:Colors.transparent,child:InkWell(
+      key:ValueKey(index==0?'event-festival':index==1?'event-weekly':'event-checkin'),borderRadius:BorderRadius.circular(12),onTap:()=>onSelectEvent(index),
+      child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:9),decoration:BoxDecoration(
+        gradient:LinearGradient(colors:selected?[const Color(0xffffd991),const Color(0xffffb668)]:[const Color(0xaa4c2b74),const Color(0xaa24163e)]),
+        borderRadius:BorderRadius.circular(12),border:Border.all(color:selected?const Color(0xffffe3aa):const Color(0xff9a72c6)),
+        boxShadow:selected?const [BoxShadow(color:Color(0x66ffb96b),blurRadius:8)]:[]),child:Row(children:[
+        Icon(icon,size:18,color:selected?const Color(0xff4b365b):ValleyColors.gold),const SizedBox(width:5),
         Expanded(child:Text(title,maxLines:2,style:TextStyle(fontSize:11,fontWeight:FontWeight.bold,color:selected?const Color(0xff392b4c):Colors.white))),
         if(hasReward) const _RewardMark(),
       ])),
@@ -98,15 +102,15 @@ class CheckinEventScreen extends StatelessWidget {
     return Semantics(button:active,enabled:active,label:'День $day, $value, $status',child:Material(color:Colors.transparent,child:InkWell(
       key:ValueKey('checkin-day-$day'),borderRadius:BorderRadius.circular(8),onTap:active?(){if(state.claimCheckin(now))play('reward');}:null,
       child:Container(decoration:BoxDecoration(
-        gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:day==7?[const Color(0xffb8833b),const Color(0xff6e4170)]:[const Color(0xff554477),const Color(0xff302448)]),
-        borderRadius:BorderRadius.circular(8),border:Border.all(color:active?const Color(0xffffdc82):const Color(0x997f719e),width:active?2:1),
-        boxShadow:active?const [BoxShadow(color:Color(0x77ffd27b),blurRadius:10)]:[],
+        gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:day==7?[const Color(0xffd49355),const Color(0xff704172)]:[const Color(0xff5a3985),const Color(0xff2a194e)]),
+        borderRadius:BorderRadius.circular(10),border:Border.all(color:active||day==7?const Color(0xffffdc82):const Color(0xffa984da),width:active||day==7?2:1),
+        boxShadow:active||day==7?const [BoxShadow(color:Color(0x66ffd27b),blurRadius:9)]:const [BoxShadow(color:Color(0x77390067),blurRadius:5)],
       ),child:Stack(children:[
         Padding(padding:const EdgeInsets.symmetric(horizontal:3,vertical:4),child:Column(children:[
           Text('День $day',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.bold)),
           Expanded(child:Opacity(opacity:claimed ? .45 : 1,child:day==7 && claimed?const Icon(Icons.card_giftcard,color:Colors.white,size:28):Image.asset(item,fit:BoxFit.contain))),
           FittedBox(fit:BoxFit.scaleDown,child:Text(value,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800))),
-          Text(status,style:TextStyle(color:active?const Color(0xffffe3a3):const Color(0xffe5dbec),fontSize:9,fontWeight:FontWeight.bold)),
+          Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:1),decoration:BoxDecoration(color:const Color(0x99301855),borderRadius:BorderRadius.circular(9),border:Border.all(color:const Color(0x999e79bd))),child:Text(status,style:TextStyle(color:active?const Color(0xffffe3a3):const Color(0xffe5dbec),fontSize:9,fontWeight:FontWeight.bold))),
         ])),
         if(active) Positioned(key:ValueKey('checkin-available-$day'),right:2,top:2,child:const _RewardMark()),
         if(claimed) Positioned(key:ValueKey('checkin-claimed-$day'),right:3,top:2,child:const Icon(Icons.check_circle,color:Color(0xffb8ead9),size:16)),

@@ -6,6 +6,7 @@ import 'package:lunar_valley/app_theme.dart';
 import 'package:lunar_valley/feature_scenes.dart';
 import 'package:lunar_valley/games.dart';
 import 'package:lunar_valley/model.dart';
+import 'package:lunar_valley/parallax_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main(){
@@ -108,6 +109,8 @@ void main(){
   testWidgets('cancel and insufficient balance do not charge', (tester) async {
     s.eggs=2;s.gems=179;await show(tester);
     await tester.tap(find.byKey(const ValueKey('summon-five')));await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    final bg=tester.widget<ParallaxBackground>(find.byKey(const ValueKey('summon-confirm-background-art')));
+    expect(bg.asset,'assets/backgrounds/summon_hall.jpg');expect(bg.enabled,true);
     expect(find.text('Недостаточно алмазов'),findsOneWidget);expect(s.eggs,2);expect(s.gems,179);
     await tester.tap(find.byKey(const ValueKey('summon-confirm-purchase')));await tester.pump();expect(s.eggs,2);expect(s.gems,179);
     await tester.tap(find.byKey(const ValueKey('summon-cancel-purchase')));await tester.pump();await tester.pump(const Duration(milliseconds:400));

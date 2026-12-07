@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'effects.dart';
 import 'games.dart';
 import 'model.dart';
@@ -83,7 +84,7 @@ class _PrologueScreenState extends State<PrologueScreen> with WidgetsBindingObse
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:false,child:AnimatedBuilder(animation:widget.state,builder:(context,_){
     final s=widget.state;final step=s.prologueStep;
-    if(step==0) return WakeScene(sound:s.sound,particles:s.particles,onFinished:s.finishWake);
+    if(step==0) return WakeScene(sound:s.sound,particles:s.particles,backgroundMotion:s.backgroundMotion,onFinished:s.finishWake);
     if(step==10 || step==11) return EggScreen(key:const ValueKey('starter-egg-screen'),s:s,play:widget.play,tutorial:true);
     final text=switch(step){
       1=>'Вот теперь ты точно проснулся! Пожалуйста, не пугайся: я рядом и помогу тебе освоиться.',
@@ -100,7 +101,7 @@ class _PrologueScreenState extends State<PrologueScreen> with WidgetsBindingObse
     };
     final face=step==1?'nova_large':step==3?'nova_thinking':step==7 || step==12?'nova_surprised':step==13?'nova_love':'nova_happy';
     return Scaffold(resizeToAvoidBottomInset:true,body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
+      ParallaxBackground(asset:'assets/backgrounds/prologue_world.png',enabled:s.backgroundMotion),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x110a0d28),Color(0x88201139)]))),
       if(s.particles) const SparkleField(count:12,color:Color(0xffffe8c4)),
       SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
@@ -137,8 +138,8 @@ class NovaDialogFrame extends StatelessWidget {
 
 /// Timed in-engine animation, not a prerendered video.
 class WakeScene extends StatefulWidget {
-  const WakeScene({super.key,required this.sound,required this.particles,required this.onFinished,this.duration=const Duration(seconds:18)});
-  final bool sound,particles;final VoidCallback onFinished;final Duration duration;
+  const WakeScene({super.key,required this.sound,required this.particles,required this.onFinished,this.backgroundMotion=true,this.duration=const Duration(seconds:18)});
+  final bool sound,particles,backgroundMotion;final VoidCallback onFinished;final Duration duration;
   @override State<WakeScene> createState()=>_WakeSceneState();
 }
 class _WakeSceneState extends State<WakeScene> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
@@ -182,7 +183,7 @@ class _WakeSceneState extends State<WakeScene> with SingleTickerProviderStateMix
     return Stack(fit:StackFit.expand,children:[
       ImageFiltered(imageFilter:ImageFilter.blur(sigmaX:blur,sigmaY:blur),child:Stack(fit:StackFit.expand,children:[
         Transform.scale(scale:1.09-.09*t,alignment:Alignment.bottomCenter,child:FittedBox(fit:BoxFit.cover,child:SizedBox(width:1376,height:768,child:Stack(fit:StackFit.expand,children:[
-          Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
+          ParallaxBackground(key:const ValueKey('wake-background'),asset:'assets/backgrounds/prologue_world.png',enabled:widget.backgroundMotion),
           IgnorePointer(child:CustomPaint(painter:_WaterfallPainter(motion))),
         ])))),
         if(widget.particles && t>.55) const SparkleField(count:14,color:Color(0xffffeac4)),

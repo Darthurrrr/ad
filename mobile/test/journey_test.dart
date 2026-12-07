@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lunar_valley/app_theme.dart';
 import 'package:lunar_valley/journey_screen.dart';
 import 'package:lunar_valley/model.dart';
+import 'package:lunar_valley/parallax_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main(){
@@ -31,11 +32,21 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:JourneyScreen(state:s,play:(_){})));await tester.pump();
     for(var i=0;i<4;i++) {expect(find.byKey(ValueKey('journey-node-$i')),findsOneWidget);expect(find.byKey(ValueKey('journey-island-$i')),findsOneWidget);}
-    expect((tester.widget<Image>(find.byKey(const ValueKey('journey-island-0'))).image as AssetImage).assetName,'assets/ui/journey_island.png');
-    expect((tester.widget<Image>(find.byKey(const ValueKey('journey-island-1'))).image as AssetImage).assetName,'assets/ui/journey_island_locked.png');
+    expect((tester.widget<Image>(find.byKey(const ValueKey('journey-island-0'))).image as AssetImage).assetName,'assets/ui/journey_crystal.png');
+    expect((tester.widget<Image>(find.byKey(const ValueKey('journey-island-1'))).image as AssetImage).assetName,'assets/ui/journey_crystal_locked.png');
+    expect(find.byKey(const ValueKey('journey-background')),findsOneWidget);
+    final scene=tester.widget<ParallaxBackground>(find.byKey(const ValueKey('journey-background')));
+    expect(scene.asset,'assets/backgrounds/journey_moonlit.png');
+    expect(scene.enabled,true);
+    expect(find.byKey(const ValueKey('journey-route')),findsOneWidget);
+    expect(find.byKey(const ValueKey('journey-locked-1')),findsOneWidget);
+    expect(find.byKey(const ValueKey('journey-locked-0')),findsNothing);
+    expect(tester.widget<InkWell>(find.byKey(const ValueKey('journey-node-0'))).onTap,isNotNull);
+    expect(tester.widget<InkWell>(find.byKey(const ValueKey('journey-node-1'))).onTap,isNull);
     expect(find.byKey(const ValueKey('journey-available-0')),findsOneWidget);
     expect(find.byKey(const ValueKey('journey-available-1')),findsNothing);
-    s.journeyCompleted=1;s.update();await tester.pump();
+    s.backgroundMotion=false;s.journeyCompleted=1;s.update();await tester.pump();
+    expect(tester.widget<ParallaxBackground>(find.byKey(const ValueKey('journey-background'))).enabled,false);
     expect(find.byKey(const ValueKey('journey-available-0')),findsNothing);
     expect(find.byKey(const ValueKey('journey-available-1')),findsOneWidget);
     expect(find.byKey(const ValueKey('journey-node-4')),findsNothing);
