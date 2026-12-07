@@ -7,9 +7,11 @@ import 'effects.dart';
 import 'app_theme.dart';
 import 'game_logic.dart';
 import 'training_music_scope.dart';
+import 'star_piano.dart';
 
 class GameInfo { const GameInfo(this.id,this.icon,this.title,this.tag,this.description); final String id,icon,title,tag,description; }
 const games=[
+  GameInfo('star_piano','♫','Звёздное пианино','Музыкальное внимание','Касайся падающих звёзд и проводи по следам цветных комет.'),
   GameInfo('orbit','◉','Лунный след','Зрительное слежение','Запомни отмеченный кристалл и найди его после перемешивания.'),
   GameInfo('echo','♫','Эхо-перехват','Слуховое внимание','Перехватывай восходящее двухнотное эхо, но не одиночный тон.'),
   GameInfo('wind','➤','Курьер ветра','Скорость и моторный ответ','Проводи пальцем в сторону яркого порыва.'),
@@ -229,6 +231,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
   @override void dispose(){if(started && !finished) _trainingMusic?.call(false);cancelTimers();stopwatch.stop();WidgetsBinding.instance.removeObserver(this);super.dispose();}
   @override Widget build(BuildContext context){
+    if(widget.game.id=='star_piano') return StarPianoScreen(state:widget.state,random:widget.random);
     final accuracy=(100*correct/max(1,correct+errors)).round();
     final progress=widget.game.id=='schulte'?next-1:round;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
