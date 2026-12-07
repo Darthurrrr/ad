@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'effects.dart';
 import 'games.dart';
 import 'model.dart';
@@ -100,7 +101,7 @@ class _PrologueScreenState extends State<PrologueScreen> with WidgetsBindingObse
     };
     final face=step==1?'nova_large':step==3?'nova_thinking':step==7 || step==12?'nova_surprised':step==13?'nova_love':'nova_happy';
     return Scaffold(resizeToAvoidBottomInset:true,body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/prologue_world.png',fit:BoxFit.cover),
+      ParallaxBackground(asset:'assets/backgrounds/prologue_world.png',enabled:s.backgroundMotion),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x110a0d28),Color(0x88201139)]))),
       if(s.particles) const SparkleField(count:12,color:Color(0xffffe8c4)),
       SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[

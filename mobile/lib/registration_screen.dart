@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'effects.dart';
 import 'model.dart';
@@ -19,7 +20,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     widget.state.name=value;widget.state.profileRegistered=true;widget.state.update();
   }
   @override Widget build(BuildContext context)=>Scaffold(body:Stack(fit:StackFit.expand,children:[
-    Image.asset('assets/backgrounds/sakura_valley.jpg',fit:BoxFit.cover),
+    ParallaxBackground(asset:'assets/backgrounds/sakura_valley.jpg',enabled:widget.state.backgroundMotion),
     Container(color:const Color(0x88180b30)),
     if(widget.state.particles) const SparkleField(count:14),
     SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:650),child:ValleyPanel(child:LayoutBuilder(builder:(context,box){

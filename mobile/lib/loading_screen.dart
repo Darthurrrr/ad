@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'effects.dart';
 
 /// A short startup scene that also waits for the home artwork to be decoded.
 /// The indicator is deliberately indeterminate, not a fabricated percentage.
 class LoadingScreen extends StatefulWidget {
-  const LoadingScreen({super.key, required this.onReady, required this.particles, this.minimumDuration=const Duration(seconds:4), this.prepareAssets});
+  const LoadingScreen({super.key, required this.onReady, required this.particles, this.backgroundMotion=true, this.minimumDuration=const Duration(seconds:4), this.prepareAssets});
   final VoidCallback onReady;
-  final bool particles;
+  final bool particles, backgroundMotion;
   final Duration minimumDuration;
   final Future<void> Function(BuildContext)? prepareAssets;
   @override State<LoadingScreen> createState()=>_LoadingScreenState();
@@ -34,7 +35,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
     if(mounted) widget.onReady();
   }
   @override Widget build(BuildContext context)=>Scaffold(body:Stack(fit:StackFit.expand,children:[
-    Image.asset('assets/backgrounds/sakura_valley.jpg',fit:BoxFit.cover),
+    ParallaxBackground(asset:'assets/backgrounds/sakura_valley.jpg',enabled:widget.backgroundMotion),
     const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x55170b2c),Colors.transparent,Color(0xbb160c2a)]))),
     if(widget.particles) ...[const SparkleField(count:11),const SparkleField(count:10,night:true)],
     SafeArea(child:Center(child:SingleChildScrollView(child:Padding(padding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:Column(mainAxisSize:MainAxisSize.min,children:[

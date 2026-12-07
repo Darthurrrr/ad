@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'model.dart';
 import 'effects.dart';
 import 'app_theme.dart';
@@ -82,7 +83,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
   @override Widget build(BuildContext context) {
     final color=colors[shownTier];
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset(reward == null ? 'assets/backgrounds/egg_opening_user.png' : 'assets/backgrounds/bg_egg_reveal.png',fit:BoxFit.cover),
+      ParallaxBackground(asset:reward == null ? 'assets/backgrounds/egg_opening_user.png' : 'assets/backgrounds/bg_egg_reveal.png',enabled:widget.s.backgroundMotion),
       if(widget.s.particles) SparkleField(color:reward==null ? color : const Color(0xffffe4a0),count:25),
       if(widget.s.particles && reward!=null && reward!.pet.rarity!='common') RareReveal(animation:revealFx),
       if(reward==null) Center(child:AspectRatio(aspectRatio:1,child:Stack(alignment:Alignment.center,children:[
@@ -231,7 +232,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final accuracy=(100*correct/max(1,correct+errors)).round();
     final progress=widget.game.id=='schulte'?next-1:round;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/sakura_valley.jpg',fit:BoxFit.cover),Container(color:const Color(0xd9181030)),
+      ParallaxBackground(asset:'assets/backgrounds/sakura_valley.jpg',enabled:widget.state.backgroundMotion),Container(color:const Color(0xd9181030)),
       if(widget.state.particles) const SparkleField(color:Color(0xffdec9ff),count:7),
       SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(art:'assets/backgrounds/training_art.jpg',padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
         Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),Expanded(child:Text(widget.game.title,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:ValleyColors.gold))),const SizedBox(width:8),Text(finished?'Итог':started?'$progress / $total':'',style:const TextStyle(fontWeight:FontWeight.bold))]),

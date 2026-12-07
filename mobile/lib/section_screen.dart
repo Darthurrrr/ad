@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
+import 'parallax_background.dart';
 
 /// Fixed navigation and background; only the content pane scrolls as needed.
 class SectionScreen extends StatelessWidget {
-  const SectionScreen({super.key,required this.title,required this.child,required this.onSwitch});
+  const SectionScreen({super.key,required this.title,required this.child,required this.onSwitch,this.backgroundMotion=true});
+  final bool backgroundMotion;
   final String title;
   final Widget child;
   final void Function(String) onSwitch;
@@ -15,7 +17,7 @@ class SectionScreen extends StatelessWidget {
     final questGroup=groups.first.contains(title);
     final art={'Задания':'training_art','Достижения':'collection_art','Аналитика':'training_art','Календарь':'festival_scene','Почта':'inventory_art','Настройки':'inventory_art'}[title]!;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset(questGroup?'assets/backgrounds/quest_moon_valley.png':'assets/backgrounds/$art.jpg',fit:BoxFit.cover),
+      ParallaxBackground(asset:questGroup?'assets/backgrounds/quest_moon_valley.png':'assets/backgrounds/$art.jpg',enabled:backgroundMotion),
       ColoredBox(color:questGroup?const Color(0x66200e3b):const Color(0xc019102c)),
       SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Column(children:[
         SizedBox(height:48,child:Row(children:[

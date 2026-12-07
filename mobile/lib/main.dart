@@ -102,7 +102,7 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
     syncMusic();
   }
   @override void dispose(){disposed=true; _duckFallback?.cancel(); _effectDone?.cancel(); WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); music.dispose(); effect.dispose(); hatchEffect.dispose(); super.dispose();}
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles) : (s.legacyRegistration && !s.profileRegistered ? RegistrationScreen(state:s) : (s.prologueComplete || s.legacyRegistration ? Home(s:s, play:play) : PrologueScreen(state:s,play:play)))));
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Лунная долина', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,child:child!), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles,backgroundMotion:s.backgroundMotion) : (s.legacyRegistration && !s.profileRegistered ? RegistrationScreen(state:s) : (s.prologueComplete || s.legacyRegistration ? Home(s:s, play:play) : PrologueScreen(state:s,play:play)))));
 }
 
 class Home extends StatefulWidget {
@@ -201,7 +201,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
     play('soft_ui');
     const sections={'Задания','Достижения','Аналитика','Календарь','Почта','Настройки'};
     if(sections.contains(title)) {
-      Navigator.push(context,ValleyPageRoute<void>(builder:(_)=>SectionScreen(title:title,child:child,onSwitch:(next){Navigator.pop(context);open(context,next);})));return;
+      Navigator.push(context,ValleyPageRoute<void>(builder:(_)=>AnimatedBuilder(animation:s,builder:(context,_)=>SectionScreen(title:title,child:child,backgroundMotion:s.backgroundMotion,onSwitch:(next){Navigator.pop(context);open(context,next);}))));return;
     }
     showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:title,child:child));
   }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'effects.dart';
 import 'model.dart';
@@ -25,7 +26,7 @@ class CheckinEventScreen extends StatelessWidget {
     final festival=FestivalWindow(now);
     final festivalReady=festival.active && state.festivalGames(now)>=3 && state.festivalClaimed!=festival.key;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/quest_moon_valley.png',fit:BoxFit.cover),
+      ParallaxBackground(asset:'assets/backgrounds/quest_moon_valley.png',enabled:state.backgroundMotion),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x6622153c),Color(0x77262051),Color(0xa31b1237)]))),
       if(state.particles) const SparkleField(count:12,color:Color(0xffffe1b0)),
       SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),child:Column(children:[

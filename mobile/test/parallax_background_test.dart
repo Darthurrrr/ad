@@ -10,8 +10,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  test('all prepared home layers are bundled', () async {
-    for (final name in homeParallaxLayers.values) {
+  test('all prepared scene layers are bundled', () async {
+    for (final name in parallaxLayers.values) {
       for (final layer in ['far', 'middle', 'front']) {
         final bytes = await rootBundle.load('assets/parallax/${name}_$layer.png');
         expect(bytes.lengthInBytes, greaterThan(1000));
@@ -57,4 +57,42 @@ void main() {
     expect(samples.hasListener, false);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('covered routes and paused app release the motion listener', (tester) async {
+    final samples = StreamController<Offset>.broadcast();
+    addTearDown(samples.close);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(navigatorKey:nav,home:ParallaxBackground(
+      asset:'assets/backgrounds/journey_moonlit.png',enabled:true,samples:samples.stream)));
+    Future<void> waitForListener(bool expected) async {
+      for (var i=0;i<50 && samples.hasListener!=expected;i++) {
+        await tester.pump(const Duration(milliseconds:100));
+      }
+      expect(samples.hasListener,expected);
+    }
+    await waitForListener(true);
+    samples.add(Offset.zero);await tester.pump();
+    expect(find.byKey(const ValueKey('parallax-front')),findsOneWidget);
+    nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>const Scaffold(body:Text('next'))));
+    await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    await waitForListener(false);
+    nav.currentState!.pop();await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    await waitForListener(true);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);await tester.pump();
+    expect(samples.hasListener,false);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pump();
+    await waitForListener(true);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('unknown scenes remain static without opening sensor stream', (tester) async {
+    final samples=StreamController<Offset>.broadcast();
+    addTearDown(samples.close);
+    await tester.pumpWidget(MaterialApp(home:ParallaxBackground(
+      asset:'assets/backgrounds/path_islands.jpg',enabled:true,samples:samples.stream)));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('home-background-art')),findsOneWidget);
+    expect(samples.hasListener,false);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }

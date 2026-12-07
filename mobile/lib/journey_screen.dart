@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'effects.dart';
 import 'games.dart';
@@ -50,7 +51,7 @@ class _JourneyScreenState extends State<JourneyScreen> with SingleTickerProvider
     showDialog<void>(context:context,builder:(_)=>ValleyDialog(title:'Сундук · уровень $milestone',child:const Column(mainAxisSize:MainAxisSize.min,children:[Text('✦  НАГРАДА ПУТЕШЕСТВЕННИКА  ✦',style:TextStyle(color:ValleyColors.gold,fontWeight:FontWeight.bold)),SizedBox(height:10),Text('Серебряное яйцо · 150 монет · камень эволюции',textAlign:TextAlign.center,style:TextStyle(fontSize:17,fontWeight:FontWeight.bold))])));
   }
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_)=>Scaffold(body:Stack(fit:StackFit.expand,children:[
-    Image.asset('assets/backgrounds/journey_moonlit.png',key:const ValueKey('journey-background'),fit:BoxFit.cover),
+    ParallaxBackground(asset:'assets/backgrounds/journey_moonlit.png',key:const ValueKey('journey-background'),enabled:widget.state.backgroundMotion),
     Container(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[const Color(0x66200e42),Colors.transparent,const Color(0x55200e42)]))),
     if(widget.state.particles) const SparkleField(count:12),
     SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[

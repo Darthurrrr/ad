@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'checkin_event_screen.dart';
 import 'effects.dart';
@@ -14,13 +15,13 @@ const summonBannerAspectRatio = 2.0;
 /// A full-screen illustrated scene. Text and controls remain real widgets,
 /// rather than being baked into the artwork.
 class FeatureScene extends StatelessWidget {
-  const FeatureScene({super.key,required this.art,required this.title,required this.child,required this.particles,required this.trailing,this.heroAsset});
+  const FeatureScene({super.key,required this.art,required this.title,required this.child,required this.particles,required this.trailing,this.heroAsset,this.backgroundMotion=true});
   final String art, title;
   final Widget child, trailing;
-  final bool particles;
+  final bool particles, backgroundMotion;
   final String? heroAsset;
   @override Widget build(BuildContext context)=>Scaffold(body:Stack(fit:StackFit.expand,children:[
-    Image.asset(art,fit:BoxFit.cover,alignment:Alignment.centerRight),
+    ParallaxBackground(asset:art,enabled:backgroundMotion,alignment:Alignment.centerRight),
     Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.centerLeft,end:Alignment.centerRight,stops:[0,.48,1],colors:[Color(0xf0211237),Color(0xb6201237),Color(0x33140b2b)]))),
     // Use the actual game sprite rather than painting a different pet or egg
     // into the art; it follows the player's current selection/progress.
@@ -76,7 +77,7 @@ class _FestivalScreenState extends State<FestivalScreen> {
     final time=now;final festival=FestivalWindow(time);final count=math.min(3,widget.state.festivalGames(time));final claimed=widget.state.festivalClaimed==festival.key;
     final weekly=math.min(5,widget.state.weeklyGames(time));
     if(selectedEvent==2) return CheckinEventScreen(state:widget.state,now:time,play:widget.play,onSelectEvent:(index)=>setState(()=>selectedEvent=index));
-    return FeatureScene(art:'assets/backgrounds/festival_scene.jpg',heroAsset:widget.state.pet.image(widget.state.stage),title:'СОБЫТИЯ',particles:widget.state.particles,trailing:_SceneBadge(selectedEvent==1?'ЕЖЕНЕДЕЛЬНО':festival.active?'ИДЁТ СЕЙЧАС':'ОЖИДАНИЕ'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    return FeatureScene(backgroundMotion:widget.state.backgroundMotion,art:'assets/backgrounds/festival_scene.jpg',heroAsset:widget.state.pet.image(widget.state.stage),title:'СОБЫТИЯ',particles:widget.state.particles,trailing:_SceneBadge(selectedEvent==1?'ЕЖЕНЕДЕЛЬНО':festival.active?'ИДЁТ СЕЙЧАС':'ОЖИДАНИЕ'),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Wrap(spacing:6,runSpacing:6,children:[
         for(final e in [(0,'Лунный фестиваль','assets/backgrounds/festival_scene.jpg'),(1,'Звёздная неделя','assets/backgrounds/training_art.jpg'),(2,'Семь подарков','assets/backgrounds/prologue_world.png')])
           Semantics(button:true,selected:selectedEvent==e.$1,label:e.$2,child:GestureDetector(key:ValueKey(e.$1==0?'event-festival':e.$1==1?'event-weekly':'event-checkin'),onTap:()=>setState(()=>selectedEvent=e.$1),child:SizedBox(width:145,height:68,child:RoundedGameFrame(radius:10,color:selectedEvent==e.$1?const Color(0xffffd99c):ValleyColors.border,borderWidth:selectedEvent==e.$1?2:1,child:Stack(fit:StackFit.expand,children:[
@@ -221,7 +222,7 @@ class _SummonScreenState extends State<SummonScreen> {
     final hero=state.eventHero(now);final available=hero!=null;
     final art='assets/backgrounds/${selected==0?'kitsune':selected==1?'fenrir':hero ?? 'stella'}_banner.png';
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      const ColoredBox(color:Color(0xff1d1233)),Image.asset('assets/backgrounds/summon_hall.jpg',fit:BoxFit.cover),Container(color:const Color(0x33201440)),
+      const ColoredBox(color:Color(0xff1d1233)),ParallaxBackground(asset:'assets/backgrounds/summon_hall.jpg',enabled:state.backgroundMotion),Container(color:const Color(0x33201440)),
       if(state.particles) const SparkleField(count:12,color:Color(0xffffd786),night:true),
       SafeArea(child:LayoutBuilder(builder:(context,box){
         final h=math.max(230.0,box.maxHeight);final w=box.maxWidth;

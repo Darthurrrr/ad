@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'parallax_background.dart';
 import 'app_theme.dart';
 import 'effects.dart';
 import 'model.dart';
@@ -18,7 +19,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
     final next=s.nextEvolutionLevel;final level=s.petData(s.activePet)['level'] as int? ?? 1;
     final stones=s.inventory['evolutionStone'] ?? 0;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      Image.asset('assets/backgrounds/collection_art.jpg',fit:BoxFit.cover),
+      ParallaxBackground(asset:'assets/backgrounds/collection_art.jpg',enabled:s.backgroundMotion),
       const ColoredBox(color:Color(0xaa1c1035)),
       if(s.particles) const SparkleField(count:12,color:Color(0xffe4caff)),
       SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
