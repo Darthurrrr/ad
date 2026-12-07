@@ -1,0 +1,60 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lunar_valley/model.dart';
+import 'package:lunar_valley/parallax_background.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('all prepared home layers are bundled', () async {
+    for (final name in homeParallaxLayers.values) {
+      for (final layer in ['far', 'middle', 'front']) {
+        final bytes = await rootBundle.load('assets/parallax/${name}_$layer.png');
+        expect(bytes.lengthInBytes, greaterThan(1000));
+      }
+    }
+  });
+
+  test('motion preference survives reload and reset', () async {
+    final prefs = await SharedPreferences.getInstance();
+    var state = ValleyState(prefs);
+    expect(state.backgroundMotion, true);
+    state.backgroundMotion = false;state.update();
+    await Future<void>.delayed(Duration.zero);
+    state = ValleyState(prefs)..load();
+    expect(state.backgroundMotion, false);
+    state.reset();expect(state.backgroundMotion, true);
+  });
+
+  testWidgets('tilt moves the three planes at different speeds and disabling restores art', (tester) async {
+    final samples = StreamController<Offset>.broadcast();
+    addTearDown(samples.close);
+    Future<void> show(bool enabled, {bool reduced = false}) => tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: reduced),child: child!),
+      home: ParallaxBackground(asset: 'assets/backgrounds/sunlit_valley.png', enabled: enabled, samples: samples.stream)));
+    await show(true);
+    for (var i = 0; i < 50 && !samples.hasListener; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    expect(samples.hasListener, true);
+    samples.add(Offset.zero);await tester.pump();
+    samples.add(const Offset(4, 2));await tester.pump();
+    Offset offset(String layer) {
+      final matrix = tester.widget<Transform>(find.byKey(ValueKey('parallax-$layer'))).transform;
+      return Offset(matrix.entry(0, 3), matrix.entry(1, 3));
+    }
+    expect(offset('far').dx.abs(), greaterThan(0));
+    expect(offset('front').dx.abs(), greaterThan(offset('middle').dx.abs()));
+    expect(offset('middle').dx.abs(), greaterThan(offset('far').dx.abs()));
+    await show(false);await tester.pump();
+    expect(find.byKey(const ValueKey('home-background-art')), findsOneWidget);
+    expect(find.byKey(const ValueKey('parallax-front')), findsNothing);
+    expect(samples.hasListener, false);
+    await show(true, reduced:true);await tester.pump();
+    expect(find.byKey(const ValueKey('home-background-art')), findsOneWidget);
+    expect(samples.hasListener, false);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}

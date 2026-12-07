@@ -124,7 +124,7 @@ class ValleyState extends ChangeNotifier {
   int coins = 120, gems = 60, eggs = 0, tier = 0, hits = 0;
   int playerLevel = 1, playerXp = 0, gamesPlayed = 0, lastAccuracy = 0, bestReaction = 0, affection = 0;
   String name = 'Артур', activePet = 'shadow_cat', avatar = 'assets/streak/main_avatar.png';
-  bool sound = true, music = true, particles = true, dailyClaimed = false, mailClaimed = false;
+  bool sound = true, music = true, particles = true, backgroundMotion = true, dailyClaimed = false, mailClaimed = false;
   List<String> owned = ['shadow_cat'], claimedQuests = [];
   String festivalClaimed = '';
   int checkinDay=0; String checkinLast='', weeklyClaimed='', dailyQuestClaimed='';
@@ -333,7 +333,7 @@ class ValleyState extends ChangeNotifier {
       playerLevel=m['playerLevel']??1; playerXp=m['playerXp']??0; gamesPlayed=m['gamesPlayed']??0;
       lastAccuracy=m['lastAccuracy']??0; bestReaction=m['bestReaction']??0; affection=m['affection']??0;
       name=m['name']??name; activePet=m['activePet']??activePet; avatar=m['avatar']??avatar;
-      sound=m['sound']??true; music=m['music']??true; particles=m['particles']??true;
+      sound=m['sound']??true; music=m['music']??true; particles=m['particles']??true; backgroundMotion=m['backgroundMotion'] as bool? ?? true;
       dailyClaimed=m['dailyClaimed']??false; mailClaimed=m['mailClaimed']??false;
       checkinDay=((m['checkinDay'] as int?)??0).clamp(0,7).toInt();checkinLast=m['checkinLast']??'';weeklyClaimed=m['weeklyClaimed']??'';dailyQuestClaimed=m['dailyQuestClaimed']??'';
       final oldOwned=List<String>.from(m['owned']??owned);
@@ -365,7 +365,7 @@ class ValleyState extends ChangeNotifier {
     prefs.setString(key, jsonEncode({'coins':coins,'gems':gems,'eggs':eggs,'tier':tier,'hits':hits,
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
-      'sound':sound,'music':music,'particles':particles,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
+      'sound':sound,'music':music,'particles':particles,'backgroundMotion':backgroundMotion,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
       'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
@@ -375,7 +375,7 @@ class ValleyState extends ChangeNotifier {
     coins=120; gems=60; eggs=0; tier=0; hits=0; playerLevel=1; playerXp=0;
     gamesPlayed=0; lastAccuracy=0; bestReaction=0; affection=0;
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
-    sound=true; music=true; particles=true; dailyClaimed=false; mailClaimed=false;
+    sound=true; music=true; particles=true; backgroundMotion=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
     redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
