@@ -11,6 +11,7 @@ import 'effects.dart';
 import 'pet_blink_face.dart';
 import 'pet_sounds.dart';
 import 'parallax_background.dart';
+import 'pet_device_tilt.dart';
 import 'background_motion_scope.dart';
 import 'app_theme.dart';
 import 'ornate_ui.dart';
@@ -107,10 +108,12 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
 }
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.s, required this.play, this.idleDelay = const Duration(seconds: 15)});
+  const Home({super.key, required this.s, required this.play, this.idleDelay = const Duration(seconds: 15), this.motionSamples});
   final ValleyState s;
   final void Function(String) play;
   final Duration idleDelay;
+  /// Optional deterministic gravity input for widget tests.
+  final Stream<Offset>? motionSamples;
   @override State<Home> createState() => _HomeState();
 }
 
@@ -294,7 +297,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
             progressLabel:'${min(x.$4,x.$5)} / ${x.$5}',status:x.$4>=x.$5?'Открыто':'В процессе',claimable:x.$4>=x.$5)]);
         case 'Аналитика': final avg=s.history.isEmpty?0:(s.history.map((h)=>h['accuracy'] as int).reduce((a,b)=>a+b)/s.history.length).round(); return Column(children:[Text('Игр: ${s.gamesPlayed}    Средняя точность: ${s.history.isEmpty?'—':'$avg%'}    Лучшая реакция: ${s.bestReaction==0?'—':'${s.bestReaction} мс'}'),if(s.history.isEmpty) const Text('История появится после первой тренировки.'),...s.history.take(8).map((h)=>row('✦',h['title'],'Ошибок: ${h['errors']} · ${h['avg']} мс',Text('${h['accuracy']}%')))]);
         case 'Настройки': return Column(children:[
-          if(const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) row('🛠','Локальный режим разработчика','Не защита аккаунта и не настоящий донат',button('Открыть',()=>open(context,'Админ'))),SwitchListTile(title:const Text('Музыка долины'),value:s.music,onChanged:(v){s.music=v;s.update();}),SwitchListTile(title:const Text('Звуковые эффекты'),value:s.sound,onChanged:(v){s.sound=v;s.update();}),SwitchListTile(title:const Text('Частицы и лепестки'),value:s.particles,onChanged:(v){s.particles=v;s.update();}),SwitchListTile(title:const Text('Движение фона'),subtitle:const Text('Реакция на наклон телефона'),value:s.backgroundMotion,onChanged:(v){s.backgroundMotion=v;s.update();}),const Text('Прогресс хранится на этом устройстве.'),TextButton(onPressed:() async {final yes=await showDialog<bool>(context:context,builder:(c)=>ValleyDialog(title:'Удалить прогресс?',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Это действие нельзя отменить.',style:TextStyle(color:ValleyColors.muted)),const SizedBox(height:16),Wrap(alignment:WrapAlignment.end,spacing:12,runSpacing:8,children:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))])])));if(yes==true){s.reset(); if(context.mounted){Navigator.pop(context); message(context,'Прогресс сброшен');}}},child:const Text('Сбросить локальный прогресс'))]);
+          if(const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) row('🛠','Локальный режим разработчика','Не защита аккаунта и не настоящий донат',button('Открыть',()=>open(context,'Админ'))),SwitchListTile(title:const Text('Музыка долины'),value:s.music,onChanged:(v){s.music=v;s.update();}),SwitchListTile(title:const Text('Звуковые эффекты'),value:s.sound,onChanged:(v){s.sound=v;s.update();}),SwitchListTile(title:const Text('Частицы и лепестки'),value:s.particles,onChanged:(v){s.particles=v;s.update();}),SwitchListTile(title:const Text('Движение фона'),subtitle:const Text('Фон и питомец реагируют на наклон телефона'),value:s.backgroundMotion,onChanged:(v){s.backgroundMotion=v;s.update();}),const Text('Прогресс хранится на этом устройстве.'),TextButton(onPressed:() async {final yes=await showDialog<bool>(context:context,builder:(c)=>ValleyDialog(title:'Удалить прогресс?',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Это действие нельзя отменить.',style:TextStyle(color:ValleyColors.muted)),const SizedBox(height:16),Wrap(alignment:WrapAlignment.end,spacing:12,runSpacing:8,children:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))])])));if(yes==true){s.reset(); if(context.mounted){Navigator.pop(context); message(context,'Прогресс сброшен');}}},child:const Text('Сбросить локальный прогресс'))]);
         case 'Админ': if(!const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) return const SizedBox.shrink(); return Column(children:[
           const Text('Локальные инструменты разработчика. Доступны только в сборке с флагом VALLEY_ADMIN.',style:TextStyle(color:ValleyColors.muted)),
           row('✦','Кристаллы','Локальное тестовое начисление',button('+1000 ♦',(){s.grantTestCurrency(gemsAmount:1000);message(context,'Добавлено 1000 кристаллов');})),
@@ -325,7 +328,7 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
         if(s.particles) Positioned.fill(child:IgnorePointer(child:Container(decoration:BoxDecoration(gradient:RadialGradient(radius:.65,colors:[Color(0xffc2a4ff).withValues(alpha:.05+s.stage*.045),Colors.transparent]))))),
         if(s.particles && s.stage>0) Positioned.fill(child:EvolutionHalo(stage:s.stage)),
         if(s.particles && !underwater) Positioned.fill(child:PetWindAura(stage:s.stage)),
-        Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018 + sin(_petPulse.value*pi)*(_petting ? 0 : -.025),child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:PetStrokeStretch(strength:_strokeStretch,direction:_strokeDirection,child:Stack(fit:StackFit.expand,children:[if(s.pet.id=='daffnia') FloatingJelly(asset:s.pet.image(s.stage),enabled:s.particles) else PetBlinkFace(pet:s.pet,stage:s.stage,enabled:_routeActive && _foreground),if(s.particles && !blinkingPets.contains(s.pet.id)) PetEyeSparkle(petId:s.pet.id,stage:s.stage)]))))),
+        Positioned.fill(child:Align(alignment:Alignment.bottomCenter,child:AnimatedBuilder(animation:Listenable.merge([_petPulse,_petIdle]),builder:(context,child)=>Transform.rotate(alignment:Alignment.bottomCenter,angle:sin(_petIdle.value*2*pi)*.018 + sin(_petPulse.value*pi)*(_petting ? 0 : -.025),child:Transform.scale(alignment:Alignment.bottomCenter,scale:1+sin(_petPulse.value*pi)*.05+sin(_petIdle.value*2*pi)*.008,child:child)),child:PetDeviceTilt(enabled:s.backgroundMotion && _routeActive && _foreground,samples:widget.motionSamples,child:PetStrokeStretch(strength:_strokeStretch,direction:_strokeDirection,child:Stack(fit:StackFit.expand,children:[if(s.pet.id=='daffnia') FloatingJelly(asset:s.pet.image(s.stage),enabled:s.particles) else PetBlinkFace(pet:s.pet,stage:s.stage,enabled:_routeActive && _foreground),if(s.particles && !blinkingPets.contains(s.pet.id)) PetEyeSparkle(petId:s.pet.id,stage:s.stage)])))))),
         if(s.particles) Positioned.fill(child:SparkleField(key:ValueKey('pet-aura-${s.stage}'),count:7+s.stage*4,color:const Color(0xffffe3ae),night:true,bright:true)),
         if(s.particles && _petting) Positioned.fill(child:PetHearts(animation:_petPulse)),
         if(s.particles && !_petting) SparkleBurst(animation:_petPulse,color:const Color(0xffffd5ea),center:_tapPosition)])))))))])),

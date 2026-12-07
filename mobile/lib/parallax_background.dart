@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'motion_sensor.dart';
 
 /// Full-screen scenes with separately prepared depth layers.
 const parallaxLayers = <String, String>{
@@ -34,9 +34,6 @@ class ParallaxBackground extends StatefulWidget {
   @override State<ParallaxBackground> createState() => _ParallaxBackgroundState();
 }
 class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBindingObserver {
-  static const _channel = EventChannel('lunar_valley/background_motion');
-  // One native channel subscription shared by overlapping route transitions.
-  static final Stream<dynamic> _sensor = _channel.receiveBroadcastStream();
   StreamSubscription<dynamic>? _subscription;
   Offset? _origin;
   Offset _tilt = Offset.zero;
@@ -84,18 +81,14 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
     if (!mounted || generation != _generation) return;
     _preparing = false;
     if (failed) return; // Keep displaying the original if a layer is missing.
-    final source = widget.samples ?? _sensor;
+    final source = widget.samples ?? MotionSensor.samples;
     _subscription = source.listen(_onSample, onError: (Object error, StackTrace stack) {
       _stop(); if (mounted) setState(() {});
     });
   }
   void _onSample(dynamic event) {
-    Offset value;
-    if (event is Offset) { value = event; }
-    else if (event is List && event.length >= 2 && event[0] is num && event[1] is num) {
-      value = Offset((event[0] as num).toDouble(), (event[1] as num).toDouble());
-    } else { return; }
-    if (!value.dx.isFinite || !value.dy.isFinite) return;
+    final value=MotionSensor.parse(event);
+    if (value==null) return;
     _origin ??= value;
     // Initial phone orientation is neutral; smooth noise and limit movement.
     final target = Offset(((value.dx - _origin!.dx) / 4).clamp(-1.0, 1.0).toDouble(),
