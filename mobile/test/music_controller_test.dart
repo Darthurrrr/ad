@@ -77,6 +77,25 @@ void main() {
     await controller.dispose();
   });
 
+  test('piano selects its own backing and restores the current world track', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    await controller.setPiano(true);
+    await controller.synchronize(loading:false,enabled:true,foreground:false);
+    await controller.synchronize(loading:false,enabled:true,foreground:true,underwater:true);
+    await controller.setPiano(false);
+    expect(output.calls,['play:${backgroundTracks.first}','play:$starPianoTrack','pause','resume','play:$underwaterTrack']);
+    await controller.dispose();
+  });
+  test('muted background music stays muted in piano mode', () async {
+    final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
+    await controller.synchronize(loading:false,enabled:false,foreground:true);
+    await controller.setPiano(true);expect(output.calls,isEmpty);
+    await controller.synchronize(loading:false,enabled:true,foreground:true);
+    expect(output.calls,['play:$starPianoTrack']);
+    await controller.setPiano(false);await controller.dispose();
+  });
+
   test('shop lowers music without restarting it', () async {
     final output=FakeOutput();final controller=MusicController(output,backgroundTracks.first);
     await controller.synchronize(loading:false,enabled:true,foreground:true);

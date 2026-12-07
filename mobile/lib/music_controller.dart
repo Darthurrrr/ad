@@ -3,6 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 
 const loadingTrack = 'audio/loading_theme.mp3';
 const underwaterTrack = 'audio/abyssal_drift.mp3';
+const starPianoTrack = 'audio/star_piano_music.wav';
 const backgroundTracks = ['audio/background_sakuya3.mp3', 'audio/background_music_labs.mp3'];
 
 /// One selection per app session, not a new track on every rebuild or resume.
@@ -40,6 +41,7 @@ class MusicController {
   bool _ducked = false;
   bool _training = false;
   bool _shop = false;
+  bool _piano = false;
   // Sound effects duck the already-lower game volume without restarting music.
   double get _volume => _ducked ? .08 : (_shop ? .16 : (_training ? .19 : .28));
   Future<void> _queue = Future.value();
@@ -52,7 +54,7 @@ class MusicController {
         if (_playing) { await output.pause(); _playing=false; }
         return;
       }
-      final target = this.loading ? loadingTrack : (this.underwater ? underwaterTrack : backgroundTrack);
+      final target = this.loading ? loadingTrack : (_piano ? starPianoTrack : (this.underwater ? underwaterTrack : backgroundTrack));
       if (_current != target) {
         await output.playLoop(target);
         _current=target; _playing=true;
@@ -71,6 +73,10 @@ class MusicController {
   }
   Future<void> setDucked(bool value) { _ducked=value; return _updateVolume(); }
   Future<void> setTraining(bool value) { _training=value; return _updateVolume(); }
+  Future<void> setPiano(bool value) {
+    _piano=value;
+    return synchronize(loading:loading,enabled:enabled,foreground:foreground,underwater:underwater);
+  }
   Future<void> setShop(bool value) { _shop=value; return _updateVolume(); }
   Future<void> dispose() {
     _disposed=true;

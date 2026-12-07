@@ -5,6 +5,7 @@ import 'app_theme.dart';
 import 'effects.dart';
 import 'model.dart';
 import 'ornate_ui.dart';
+import 'pet_rarity.dart';
 
 class EvolutionScreen extends StatefulWidget {
   const EvolutionScreen({super.key,required this.state,required this.play});
@@ -48,6 +49,8 @@ class _EvolutionScreenState extends State<EvolutionScreen> with SingleTickerProv
             Text(pet.name,style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:Colors.white)),
             Text('${rarityNames[pet.rarity]} · уровень $level / 99',style:const TextStyle(color:ValleyColors.gold)),const SizedBox(height:12),
             Text('Открытая форма: ${stage+1} / ${pet.formCount}'),const SizedBox(height:8),
+            Text(petFormNames[preview],key:const ValueKey('evolution-form-name'),style:TextStyle(color:petRarityColor(pet.rarity),fontWeight:FontWeight.bold)),
+            Text(preview<=stage?petFormDescriptions[preview]:'Эта форма пока не открыта.',style:const TextStyle(color:ValleyColors.muted,fontSize:12)),const SizedBox(height:8),
             Text(next==null?'Все доступные формы открыты.':'Следующая форма: уровень $next и 1 камень эволюции.'),
             if(next!=null) ...[const SizedBox(height:12),OrnateButton(key:const ValueKey('evolve-action'),label:'Эволюция',enabled:level>=next && stones>0,onTap:evolve)],
             const SizedBox(height:8),const Text('Стрелками можно посмотреть все формы и выбрать открытую.',style:TextStyle(color:ValleyColors.muted,fontSize:12)),
@@ -55,9 +58,12 @@ class _EvolutionScreenState extends State<EvolutionScreen> with SingleTickerProv
           ])))),
           Expanded(child:Column(children:[Expanded(child:Stack(alignment:Alignment.center,children:[
             if(s.particles && preview>0) EvolutionHalo(stage:preview),
-            AnimatedSwitcher(duration:const Duration(milliseconds:500),child:Image.asset(pet.image(preview),key:ValueKey('${pet.id}-$preview'),fit:BoxFit.contain,height:double.infinity)),
+            AnimatedBuilder(animation:celebration,builder:(context,child) {
+              final reaction=celebrating && s.particles && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false) ? math.sin(math.pi*celebration.value)*math.sin(math.pi*celebration.value*3)*.035 : 0.0;
+              return Transform.rotate(angle:reaction,child:child);
+            },child:AnimatedSwitcher(duration:const Duration(milliseconds:500),child:Image.asset(pet.image(preview),key:ValueKey('${pet.id}-$preview'),fit:BoxFit.contain,height:double.infinity))),
             if(celebrating && s.particles && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false))
-              Positioned.fill(child:ClipRect(child:IgnorePointer(child:CustomPaint(key:const ValueKey('evolution-celebration'),painter:_EvolutionLightPainter(celebration,celebrationStage))))),
+              Positioned.fill(child:ClipRect(child:IgnorePointer(child:CustomPaint(key:const ValueKey('evolution-celebration'),painter:_EvolutionLightPainter(celebration,celebrationStage,petRarityColor(pet.rarity)))))),
           ])),Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(tooltip:'Предыдущая форма',onPressed:preview>0?()=>setState(()=>preview--):null,icon:const Icon(Icons.chevron_left)),Text('Форма ${preview+1}${preview>stage?' · ещё не открыта':''}'),IconButton(tooltip:'Следующая форма',onPressed:preview<pet.formCount-1?()=>setState(()=>preview++):null,icon:const Icon(Icons.chevron_right))])])),
         ])),
       ]))),
@@ -67,16 +73,16 @@ class _EvolutionScreenState extends State<EvolutionScreen> with SingleTickerProv
 
 /// A single soft, non-interactive glow rather than a full-screen flash.
 class _EvolutionLightPainter extends CustomPainter {
-  _EvolutionLightPainter(this.motion,this.stage):super(repaint:motion);
+  _EvolutionLightPainter(this.motion,this.stage,this.color):super(repaint:motion);
   final Animation<double> motion;
   final int stage;
+  final Color color;
   @override void paint(Canvas canvas,Size size) {
     final t=motion.value;
     final opacity=math.sin(math.pi*t);
     if(opacity<=0) return;
     final center=Offset(size.width*.5,size.height*.5);
     final radius=size.shortestSide*(.32+.10*t);
-    final color=stage>1 ? const Color(0xffffd88a) : const Color(0xffd7b7ff);
     canvas.drawCircle(center,radius,Paint()..shader=RadialGradient(colors:[
       color.withValues(alpha:opacity*.19),color.withValues(alpha:opacity*.09),Colors.transparent,
     ]).createShader(Rect.fromCircle(center:center,radius:radius)));
@@ -93,5 +99,5 @@ class _EvolutionLightPainter extends CustomPainter {
       canvas.drawPath(path,Paint()..color=Color.lerp(color,Colors.white,.45)!.withValues(alpha:opacity*.75));
     }
   }
-  @override bool shouldRepaint(covariant _EvolutionLightPainter old)=>old.stage!=stage || old.motion!=motion;
+  @override bool shouldRepaint(covariant _EvolutionLightPainter old)=>old.stage!=stage || old.motion!=motion || old.color!=color;
 }
