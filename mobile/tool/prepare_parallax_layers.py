@@ -105,6 +105,12 @@ SCENES = {
   [(.52,.32),(.59,.24),(.64,.11),(.71,.07),(.79,.15),(.80,.33),(.73,.44),(.61,.51),(.53,.46)],
  ]),
 }
+# The moon and rings form a fourth, more distant plane on the Journey scene.
+# All contours are approximate; source artwork is kept intact as fallback.
+EXTRA_PLANES = {
+    'journey_moonlit': ('moon', [[(.34,.10),(.37,.02),(.46,0),(.56,0),(.62,.04),(.61,.14),(.57,.21),(.55,.29),(.50,.33),(.44,.32),(.40,.27),(.35,.24),(.33,.18)]])
+}
+
 for scene, (source, front_polys, middle_polys) in SCENES.items():
     if len(sys.argv) > 1 and scene not in sys.argv[1:]:
         continue
@@ -123,18 +129,25 @@ for scene, (source, front_polys, middle_polys) in SCENES.items():
     middle = middle_solid.filter(ImageFilter.GaussianBlur(7))
     # Keep original pixels under translucent boundaries: at rest both layers
     # blend back to the exact source without a visible seam.
-    alpha = ImageChops.lighter(front, middle)
+    planes = []
+    if scene in EXTRA_PLANES:
+        name, polys = EXTRA_PLANES[scene]
+        planes.append((name, mask(polys).filter(ImageFilter.GaussianBlur(7))))
+    planes.extend([('middle', middle), ('front', front)])
+    alpha = planes[0][1]
+    for _, layer_alpha in planes[1:]:
+        alpha = ImageChops.lighter(alpha, layer_alpha)
     removed = alpha.point(lambda value: 255 if value == 255 else 0)
     rgb = np.array(im)
     # Radius-limited inpainting hides only the narrow exposed gap when tilting.
     restored = cv2.inpaint(cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR), np.array(removed), 5, cv2.INPAINT_TELEA)
     Image.fromarray(cv2.cvtColor(restored,cv2.COLOR_BGR2RGB)).save(DEST / f'{scene}_far.png', optimize=True)
-    for name, alpha in [('middle',middle),('front',front)]:
+    for name, alpha in planes:
         layer = im.convert('RGBA'); layer.putalpha(alpha)
         layer.paste((0,0,0,0), mask=alpha.point(lambda value: 255 if value == 0 else 0))
         layer.save(DEST / f'{scene}_{name}.png', optimize=True)
     back = Image.open(DEST / f'{scene}_far.png').convert('RGBA')
-    back.alpha_composite(Image.open(DEST / f'{scene}_middle.png'))
-    back.alpha_composite(Image.open(DEST / f'{scene}_front.png'))
+    for name, _ in planes:
+        back.alpha_composite(Image.open(DEST / f'{scene}_{name}.png'))
     assert ImageChops.difference(im, back.convert('RGB')).getbbox() is None, scene
     print(scene, im.size, 'original pixels restored exactly when layers align')

@@ -21,10 +21,12 @@ const parallaxLayers = <String, String>{
 
 /// Android gravity sensor; unsupported platforms or missing sensors stay static.
 class ParallaxBackground extends StatefulWidget {
-  const ParallaxBackground({super.key, required this.asset, required this.enabled, this.samples, this.alignment = Alignment.center});
+  const ParallaxBackground({super.key, required this.asset, required this.enabled, this.samples, this.alignment = Alignment.center, this.skyEffect});
   final String asset;
   final bool enabled;
   final Alignment alignment;
+  /// Optional non-interactive sky effects, painted behind depth planes.
+  final Widget? skyEffect;
   /// Optional input for deterministic widget tests, in gravity sensor units.
   final Stream<Offset>? samples;
   @override State<ParallaxBackground> createState() => _ParallaxBackgroundState();
@@ -39,6 +41,9 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
   bool _hasSensor = false, _foreground = true, _routeCurrent = true, _reduceMotion = false, _preparing = false;
   int _generation = 0;
   String? get _scene => parallaxLayers[widget.asset];
+  List<(String, double)> get _planes => _scene == 'journey_moonlit'
+    ? const [('far', 1.0), ('moon', 3.0), ('middle', 6.0), ('front', 10.0)]
+    : const [('far', 2.0), ('middle', 5.0), ('front', 9.0)];
 
   @override void initState() { super.initState(); final lifecycle = WidgetsBinding.instance.lifecycleState; _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed; WidgetsBinding.instance.addObserver(this); }
   @override void didChangeDependencies() {
@@ -71,8 +76,8 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
     final generation = ++_generation;
     final scene = _scene!;
     var failed = false;
-    await Future.wait([for (final layer in ['far', 'middle', 'front'])
-      precacheImage(AssetImage('assets/parallax/${scene}_$layer.png'), context,
+    await Future.wait([for (final layer in _planes)
+      precacheImage(AssetImage('assets/parallax/${scene}_${layer.$1}.png'), context,
         onError: (_, __) { failed = true; })]);
     if (!mounted || generation != _generation) return;
     _preparing = false;
@@ -106,16 +111,21 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
   @override void dispose() { _stop(); WidgetsBinding.instance.removeObserver(this); super.dispose(); }
   @override Widget build(BuildContext context) {
     if (!widget.enabled || !_foreground || !_routeCurrent || _reduceMotion || !_hasSensor || _scene == null) {
-      return Image.asset(widget.asset, key: const ValueKey('home-background-art'), fit: BoxFit.cover, alignment: widget.alignment);
+      final original = Image.asset(widget.asset, key: const ValueKey('home-background-art'), fit: BoxFit.cover, alignment: widget.alignment);
+      if (widget.skyEffect == null) return original;
+      return Stack(fit:StackFit.expand,children:[original,IgnorePointer(child:widget.skyEffect!)]);
     }
     final scene = _scene!;
     return ClipRect(child: Stack(fit: StackFit.expand, children: [
-      for (final layer in [('far', 2.0), ('middle', 5.0), ('front', 9.0)])
+      for (final layer in _planes) ...[
         Positioned.fill(child: Transform.translate(
           key: ValueKey('parallax-${layer.$1}'),
           offset: Offset(-_tilt.dx * layer.$2, _tilt.dy * layer.$2 * .55),
           child: Transform.scale(scale: 1.06, child: Image.asset('assets/parallax/${scene}_${layer.$1}.png', fit: BoxFit.cover, alignment: widget.alignment)),
         )),
+        if (layer.$1 == 'far' && widget.skyEffect != null)
+          Positioned.fill(child:IgnorePointer(child:widget.skyEffect!)),
+      ],
     ]));
   }
 }

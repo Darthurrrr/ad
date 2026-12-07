@@ -12,7 +12,7 @@ void main() {
 
   test('all prepared scene layers are bundled', () async {
     for (final name in parallaxLayers.values) {
-      for (final layer in ['far', 'middle', 'front']) {
+      for (final layer in ['far', if (name == 'journey_moonlit') 'moon', 'middle', 'front']) {
         final bytes = await rootBundle.load('assets/parallax/${name}_$layer.png');
         expect(bytes.lengthInBytes, greaterThan(1000));
       }
@@ -72,6 +72,12 @@ void main() {
     await waitForListener(true);
     samples.add(Offset.zero);await tester.pump();
     expect(find.byKey(const ValueKey('parallax-front')),findsOneWidget);
+    expect(find.byKey(const ValueKey('parallax-moon')),findsOneWidget);
+    samples.add(const Offset(4,2));await tester.pump();
+    final far=tester.widget<Transform>(find.byKey(const ValueKey('parallax-far'))).transform.entry(0,3).abs();
+    final moon=tester.widget<Transform>(find.byKey(const ValueKey('parallax-moon'))).transform.entry(0,3).abs();
+    final middle=tester.widget<Transform>(find.byKey(const ValueKey('parallax-middle'))).transform.entry(0,3).abs();
+    expect(moon,greaterThan(far));expect(middle,greaterThan(moon));
     nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>const Scaffold(body:Text('next'))));
     await tester.pump();await tester.pump(const Duration(milliseconds:400));
     await waitForListener(false);
