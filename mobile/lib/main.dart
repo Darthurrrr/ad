@@ -19,6 +19,7 @@ import 'collection_view.dart';
 import 'shop_screen.dart';
 import 'mail_screen.dart';
 import 'section_screen.dart';
+import 'quest_cards.dart';
 import 'registration_screen.dart';
 import 'prologue_screen.dart';
 import 'feature_scenes.dart';
@@ -255,8 +256,40 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
           if(s.inventory.isEmpty) const Text('Купленные предметы будут храниться здесь.'),
         ]);
 
-        case 'Задания': final tasks=[('games','Заверши 3 тренировки',s.gamesPlayed,3,'20 ♦'),('accuracy','Точность от 80%',s.lastAccuracy,80,'100 ◉'),('pet','Погладь духа 5 раз',s.affection,5,'10 ♦')]; return Column(children:[row('☀','Задание дня','Пройди тренировку · 5 ♦',s.dailyQuestClaimed==s.dayKey(DateTime.now())?const Text('Получено'):FilledButton(onPressed:s.dailyQuestReady(DateTime.now())?(){s.claimDailyQuest(DateTime.now());}:null,child:const Text('Забрать'))),...tasks.map((t)=>row('✦',t.$2,'${min(t.$3,t.$4)} / ${t.$4} · ${t.$5}',s.claimedQuests.contains(t.$1)?const Text('Получено'):FilledButton(onPressed:t.$3<t.$4?null:(){s.claimedQuests.add(t.$1);if(t.$1=='games')s.gems+=20; if(t.$1=='accuracy')s.coins+=100; if(t.$1=='pet')s.gems+=10;s.update();},child:const Text('Забрать'))))]);
-        case 'Достижения': final list=[('Первый шаг',s.gamesPlayed>=1),('Следопыт',s.gamesPlayed>=10),('Точный ответ',s.lastAccuracy>=90),('Собиратель',s.owned.length>=5),('Мифический след',s.owned.any((id)=>id=='kitsune'||id=='fenrir'))]; return Column(children:list.map((x)=>row(x.$2?'🏆':'🔒',x.$1,x.$2?'Получено':'Ещё впереди',const SizedBox.shrink())).toList());
+        case 'Задания':
+          final now=DateTime.now();
+          final dailyClaimed=s.dailyQuestClaimed==s.dayKey(now);
+          final dailyReady=s.dailyQuestReady(now);
+          final tasks=[
+            ('games','Заверши 3 тренировки',s.gamesPlayed,3,'20 ♦',Icons.diamond),
+            ('accuracy','Точность от 80%',s.lastAccuracy,80,'100 монет',Icons.star),
+            ('pet','Погладь духа 5 раз',s.affection,5,'10 ♦',Icons.favorite),
+          ];
+          return Column(children:[
+            QuestCard(key:const ValueKey('quest-daily'),icon:Icons.wb_sunny,title:'Задание дня',detail:'Пройди тренировку · 5 ♦',
+              progress:dailyClaimed||dailyReady?1:0,progressLabel:dailyClaimed||dailyReady?'1 / 1':'0 / 1',
+              status:'Получено',claimable:dailyReady,onClaim:dailyClaimed?null:(){s.claimDailyQuest(now);}),
+            for(final t in tasks) QuestCard(key:ValueKey('quest-${t.$1}'),icon:t.$6,title:t.$2,
+              detail:'Награда · ${t.$5}',progress:(t.$3/t.$4).clamp(0.0,1.0).toDouble(),
+              progressLabel:'${min(t.$3,t.$4)} / ${t.$4}',status:'Получено',claimable:t.$3>=t.$4,
+              onClaim:s.claimedQuests.contains(t.$1)?null:(){
+                if(s.claimedQuests.contains(t.$1))return;
+                s.claimedQuests.add(t.$1);if(t.$1=='games')s.gems+=20;
+                if(t.$1=='accuracy')s.coins+=100;if(t.$1=='pet')s.gems+=10;s.update();
+              }),
+          ]);
+        case 'Достижения':
+          final mythic=s.owned.any((id)=>id=='kitsune'||id=='fenrir');
+          final list=[
+            ('first','Первый шаг','Пройди свою первую тренировку',s.gamesPlayed,1,Icons.auto_awesome),
+            ('trail','Следопыт','Пройди 10 тренировок',s.gamesPlayed,10,Icons.pets),
+            ('accuracy','Точный ответ','Достигни точности 90%',s.lastAccuracy,90,Icons.workspace_premium),
+            ('collector','Собиратель','Собери 5 питомцев',s.owned.length,5,Icons.collections),
+            ('mythic','Мифический след','Получи Кицунэ или Фенрира',mythic?1:0,1,Icons.diamond),
+          ];
+          return Column(children:[for(final x in list) QuestCard(key:ValueKey('achievement-${x.$1}'),icon:x.$6,
+            title:x.$2,detail:x.$3,progress:(x.$4/x.$5).clamp(0.0,1.0).toDouble(),
+            progressLabel:'${min(x.$4,x.$5)} / ${x.$5}',status:x.$4>=x.$5?'Открыто':'В процессе',claimable:x.$4>=x.$5)]);
         case 'Аналитика': final avg=s.history.isEmpty?0:(s.history.map((h)=>h['accuracy'] as int).reduce((a,b)=>a+b)/s.history.length).round(); return Column(children:[Text('Игр: ${s.gamesPlayed}    Средняя точность: ${s.history.isEmpty?'—':'$avg%'}    Лучшая реакция: ${s.bestReaction==0?'—':'${s.bestReaction} мс'}'),if(s.history.isEmpty) const Text('История появится после первой тренировки.'),...s.history.take(8).map((h)=>row('✦',h['title'],'Ошибок: ${h['errors']} · ${h['avg']} мс',Text('${h['accuracy']}%')))]);
         case 'Настройки': return Column(children:[
           if(const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) row('🛠','Локальный режим разработчика','Не защита аккаунта и не настоящий донат',button('Открыть',()=>open(context,'Админ'))),SwitchListTile(title:const Text('Музыка долины'),value:s.music,onChanged:(v){s.music=v;s.update();}),SwitchListTile(title:const Text('Звуковые эффекты'),value:s.sound,onChanged:(v){s.sound=v;s.update();}),SwitchListTile(title:const Text('Частицы и лепестки'),value:s.particles,onChanged:(v){s.particles=v;s.update();}),const Text('Прогресс хранится на этом устройстве.'),TextButton(onPressed:() async {final yes=await showDialog<bool>(context:context,builder:(c)=>ValleyDialog(title:'Удалить прогресс?',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Это действие нельзя отменить.',style:TextStyle(color:ValleyColors.muted)),const SizedBox(height:16),Wrap(alignment:WrapAlignment.end,spacing:12,runSpacing:8,children:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))])])));if(yes==true){s.reset(); if(context.mounted){Navigator.pop(context); message(context,'Прогресс сброшен');}}},child:const Text('Сбросить локальный прогресс'))]);

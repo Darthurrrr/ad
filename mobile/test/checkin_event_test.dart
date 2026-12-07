@@ -20,6 +20,7 @@ void main(){
     await tester.ensureVisible(find.byKey(const ValueKey('event-checkin')));await tester.pump();
     await tester.tap(find.byKey(const ValueKey('event-checkin')));await tester.pump();
     expect(find.byType(CheckinEventScreen),findsOneWidget);expect(find.byKey(const ValueKey('checkin-nova')),findsOneWidget);
+    expect(find.byWidgetPredicate((w)=>w is Image && w.image is AssetImage && (w.image as AssetImage).assetName=='assets/backgrounds/quest_moon_valley.png'),findsOneWidget);
     for(var day=1;day<=7;day++) {expect(find.byKey(ValueKey('checkin-day-$day')),findsOneWidget);}
     expect(find.byKey(const ValueKey('checkin-available-1')),findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('checkin-day-2')));await tester.pump();expect(s.coins,120);expect(s.gems,60);
