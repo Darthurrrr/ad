@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'parallax_background.dart';
 import 'app_theme.dart';
@@ -11,9 +12,27 @@ class EvolutionScreen extends StatefulWidget {
   final void Function(String) play;
   @override State<EvolutionScreen> createState()=>_EvolutionScreenState();
 }
-class _EvolutionScreenState extends State<EvolutionScreen> {
+class _EvolutionScreenState extends State<EvolutionScreen> with SingleTickerProviderStateMixin {
   late int preview;
-  @override void initState(){super.initState();preview=widget.state.stage;}
+  late final AnimationController celebration;
+  bool celebrating=false;
+  int celebrationStage=0;
+  @override void initState(){
+    super.initState();preview=widget.state.stage;
+    celebration=AnimationController(vsync:this,duration:const Duration(milliseconds:2200))
+      ..addStatusListener((status) {
+        if(status==AnimationStatus.completed && mounted) setState(()=>celebrating=false);
+      });
+  }
+  @override void dispose(){celebration.dispose();super.dispose();}
+  void evolve() {
+    final s=widget.state;
+    if(!s.evolveActivePet()) return;
+    final stage=s.unlockedStage;
+    setState(() {preview=stage;celebrationStage=stage;celebrating=s.particles && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);});
+    if(celebrating) {celebration.forward(from:0);} else {celebration.stop();}
+    if(s.sound) widget.play('evolution_stage${stage.clamp(1,2)}');
+  }
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:widget.state,builder:(context,_){
     final s=widget.state;final pet=s.pet;final stage=s.unlockedStage;
     final next=s.nextEvolutionLevel;final level=s.petData(s.activePet)['level'] as int? ?? 1;
@@ -30,16 +49,49 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
             Text('${rarityNames[pet.rarity]} · уровень $level / 99',style:const TextStyle(color:ValleyColors.gold)),const SizedBox(height:12),
             Text('Открытая форма: ${stage+1} / ${pet.formCount}'),const SizedBox(height:8),
             Text(next==null?'Все доступные формы открыты.':'Следующая форма: уровень $next и 1 камень эволюции.'),
-            if(next!=null) ...[const SizedBox(height:12),OrnateButton(key:const ValueKey('evolve-action'),label:'Эволюция',enabled:level>=next && stones>0,onTap:(){if(s.evolveActivePet()){setState(()=>preview=s.unlockedStage);widget.play('egg_upgrade');}})],
+            if(next!=null) ...[const SizedBox(height:12),OrnateButton(key:const ValueKey('evolve-action'),label:'Эволюция',enabled:level>=next && stones>0,onTap:evolve)],
             const SizedBox(height:8),const Text('Стрелками можно посмотреть все формы и выбрать открытую.',style:TextStyle(color:ValleyColors.muted,fontSize:12)),
             if(preview<=stage) ...[const SizedBox(height:8),OrnateButton(key:const ValueKey('choose-appearance'),label:preview==s.stage?'Выбрана':'Выбрать форму',enabled:preview!=s.stage,onTap:()=>s.selectAppearance(preview))],
           ])))),
           Expanded(child:Column(children:[Expanded(child:Stack(alignment:Alignment.center,children:[
             if(s.particles && preview>0) EvolutionHalo(stage:preview),
             AnimatedSwitcher(duration:const Duration(milliseconds:500),child:Image.asset(pet.image(preview),key:ValueKey('${pet.id}-$preview'),fit:BoxFit.contain,height:double.infinity)),
+            if(celebrating && s.particles && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false))
+              Positioned.fill(child:ClipRect(child:IgnorePointer(child:CustomPaint(key:const ValueKey('evolution-celebration'),painter:_EvolutionLightPainter(celebration,celebrationStage))))),
           ])),Row(mainAxisAlignment:MainAxisAlignment.center,children:[IconButton(tooltip:'Предыдущая форма',onPressed:preview>0?()=>setState(()=>preview--):null,icon:const Icon(Icons.chevron_left)),Text('Форма ${preview+1}${preview>stage?' · ещё не открыта':''}'),IconButton(tooltip:'Следующая форма',onPressed:preview<pet.formCount-1?()=>setState(()=>preview++):null,icon:const Icon(Icons.chevron_right))])])),
         ])),
       ]))),
     ]));
   });
+}
+
+/// A single soft, non-interactive glow rather than a full-screen flash.
+class _EvolutionLightPainter extends CustomPainter {
+  _EvolutionLightPainter(this.motion,this.stage):super(repaint:motion);
+  final Animation<double> motion;
+  final int stage;
+  @override void paint(Canvas canvas,Size size) {
+    final t=motion.value;
+    final opacity=math.sin(math.pi*t);
+    if(opacity<=0) return;
+    final center=Offset(size.width*.5,size.height*.5);
+    final radius=size.shortestSide*(.32+.10*t);
+    final color=stage>1 ? const Color(0xffffd88a) : const Color(0xffd7b7ff);
+    canvas.drawCircle(center,radius,Paint()..shader=RadialGradient(colors:[
+      color.withValues(alpha:opacity*.19),color.withValues(alpha:opacity*.09),Colors.transparent,
+    ]).createShader(Rect.fromCircle(center:center,radius:radius)));
+    canvas.drawCircle(center,radius*.75,Paint()..color=color.withValues(alpha:opacity*.45)
+      ..style=PaintingStyle.stroke..strokeWidth=stage>1?2.4:1.5);
+    final count=stage>1?12:8;
+    for(var i=0;i<count;i++) {
+      final angle=2*math.pi*i/count+t*.5;
+      final distance=radius*(.52+.30*t+(i%3)*.07);
+      final point=center+Offset(math.cos(angle)*distance,math.sin(angle)*distance);
+      final r=(2.0+(i%3))*opacity;
+      final path=Path()..moveTo(point.dx,point.dy-r*1.7)..lineTo(point.dx+r,point.dy)
+        ..lineTo(point.dx,point.dy+r*1.7)..lineTo(point.dx-r,point.dy)..close();
+      canvas.drawPath(path,Paint()..color=Color.lerp(color,Colors.white,.45)!.withValues(alpha:opacity*.75));
+    }
+  }
+  @override bool shouldRepaint(covariant _EvolutionLightPainter old)=>old.stage!=stage || old.motion!=motion;
 }
