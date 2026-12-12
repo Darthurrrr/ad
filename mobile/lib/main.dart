@@ -362,7 +362,7 @@ class HomeSummonEventButton extends StatelessWidget {
     ),
   );
 }
-class IconAsset extends StatelessWidget {const IconAsset(this.asset,this.onTap,{super.key,this.width=75}); final String asset;final VoidCallback onTap;final double width; @override Widget build(BuildContext context)=>InkWell(onTap:onTap,child:Image.asset('assets/ui/$asset',width:width,fit:BoxFit.contain));}
+class IconAsset extends StatelessWidget {const IconAsset(this.asset,this.onTap,{super.key,this.width=75}); final String asset;final VoidCallback onTap;final double width; @override Widget build(BuildContext context)=>InkWell(onTap:onTap,child:SizedBox(width:width,height:width*.66,child:Image.asset('assets/ui/$asset',fit:BoxFit.contain)));}
 
 // Sparkles are only active while a game card is being pressed, not on every card.
 class _GameChoiceCard extends StatefulWidget {

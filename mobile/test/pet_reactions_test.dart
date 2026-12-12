@@ -125,6 +125,7 @@ void main() {
     String asset() => (tester.widget<Image>(find.byKey(const ValueKey('pet-face'))).image as AssetImage).assetName;
     await show(true); expect(asset(), endsWith('shadow_cat_form1.png'));
     for (var i = 0; i < 80 && !asset().endsWith('_blink.png'); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(asset(), endsWith('shadow_cat_form1_blink.png'));

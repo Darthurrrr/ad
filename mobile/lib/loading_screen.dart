@@ -14,15 +14,28 @@ class LoadingScreen extends StatefulWidget {
   @override State<LoadingScreen> createState()=>_LoadingScreenState();
 }
 class _LoadingScreenState extends State<LoadingScreen> {
+  Timer? _minimumTimer;
+  Completer<void>? _minimumComplete;
+  @override void dispose() {
+    _minimumTimer?.cancel();
+    if (_minimumComplete case final pending? when !pending.isCompleted) pending.complete();
+    super.dispose();
+  }
   @override void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) _prepare(); });
   }
   Future<void> _prepare() async {
-    final minimum = Future<void>.delayed(widget.minimumDuration);
+    final minimum = Completer<void>();
+    _minimumComplete = minimum;
+    if (widget.minimumDuration <= Duration.zero) {
+      minimum.complete();
+    } else {
+      _minimumTimer = Timer(widget.minimumDuration, () { if (!minimum.isCompleted) minimum.complete(); });
+    }
     try {
       await Future.wait<void>([
-        minimum,
+        minimum.future,
         widget.prepareAssets?.call(context) ?? Future.wait<void>([
           precacheImage(const AssetImage('assets/backgrounds/sakura_valley.jpg'), context),
           precacheImage(const AssetImage('assets/backgrounds/sunlit_valley.png'), context),
@@ -30,7 +43,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
       ]);
     } catch (_) {
       // Failed preloading must not trap the user on the startup screen.
-      await minimum;
+      await minimum.future;
     }
     if(mounted) widget.onReady();
   }

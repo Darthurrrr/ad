@@ -27,7 +27,7 @@ void main() {
   });
 
   testWidgets('calibrated perspective preserves tap and stroke hit areas', (tester) async {
-    final samples=StreamController<Offset>.broadcast();
+    final samples=StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     var strokes=0,taps=0;
     Future<void> show(bool enabled,{bool reduced=false}) => tester.pumpWidget(MaterialApp(
@@ -56,7 +56,7 @@ void main() {
   });
 
   testWidgets('both tilt axes reverse their perspective direction and stay finite', (tester) async {
-    final samples=StreamController<Offset>.broadcast();addTearDown(samples.close);
+    final samples=StreamController<Offset>.broadcast(sync:true);addTearDown(samples.close);
     await tester.pumpWidget(MaterialApp(home:Center(child:PetDeviceTilt(
       enabled:true,samples:samples.stream,child:const SizedBox(width:200,height:200)))));
     samples.add(Offset.zero);await tester.pump();
@@ -71,7 +71,7 @@ void main() {
   });
 
   testWidgets('perspective stops for paused app and covered route, and recalibrates on return', (tester) async {
-    final samples=StreamController<Offset>.broadcast();
+    final samples=StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     final nav=GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey:nav,home:Scaffold(body:PetDeviceTilt(
@@ -90,7 +90,7 @@ void main() {
   });
 
   testWidgets('sensor errors restore a still pet and release the listener', (tester) async {
-    final samples=StreamController<Offset>.broadcast();
+    final samples=StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     await tester.pumpWidget(MaterialApp(home:PetDeviceTilt(enabled:true,samples:samples.stream,child:const SizedBox.expand())));
     samples.add(Offset.zero);await tester.pump();samples.add(const Offset(4,0));await tester.pump();
@@ -102,7 +102,7 @@ void main() {
   });
 
   testWidgets('home pet tilts without altering affection, tap or swipe behavior', (tester) async {
-    final samples=StreamController<Offset>.broadcast();
+    final samples=StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     final state=ValleyState(await SharedPreferences.getInstance())..particles=false..sound=false;
     tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
