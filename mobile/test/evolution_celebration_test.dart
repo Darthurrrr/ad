@@ -22,11 +22,13 @@ void main() {
     final s=await state();final sounds=<String>[];
     await tester.pumpWidget(MaterialApp(home:EvolutionScreen(state:s,play:sounds.add)));
     expect(find.byKey(const ValueKey('evolution-celebration')),findsNothing);
+    expect(find.byKey(const ValueKey('evolution-celebration-back')),findsNothing);
     await tester.tap(find.byKey(const ValueKey('evolve-action')));await tester.pump();
     expect(s.stage,1);expect(s.inventory['evolutionStone'],1);
     expect(sounds,['evolution_stage1']);
     expect(find.byKey(const ValueKey('shadow_cat-1')),findsOneWidget);
     expect(find.byKey(const ValueKey('evolution-celebration')),findsOneWidget);
+    expect(find.byKey(const ValueKey('evolution-celebration-back')),findsOneWidget);
     await tester.pump(const Duration(milliseconds:800));
     await tester.tap(find.byKey(const ValueKey('evolve-action')));await tester.pump();
     expect(s.stage,2);expect(s.inventory['evolutionStone'],0);
@@ -34,6 +36,7 @@ void main() {
     expect(find.byKey(const ValueKey('shadow_cat-2')),findsOneWidget);
     await tester.pump(const Duration(milliseconds:2300));
     expect(find.byKey(const ValueKey('evolution-celebration')),findsNothing);
+    expect(find.byKey(const ValueKey('evolution-celebration-back')),findsNothing);
     expect(find.byKey(const ValueKey('evolve-action')),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -46,6 +49,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('evolve-action')));await tester.pump();
     expect(s.stage,1);expect(sounds,isEmpty);
     expect(find.byKey(const ValueKey('evolution-celebration')),findsNothing);
+    expect(find.byKey(const ValueKey('evolution-celebration-back')),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -57,6 +61,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('evolve-action')));await tester.pump();
     expect(s.stage,1);expect(sounds,['evolution_stage1']);
     expect(find.byKey(const ValueKey('evolution-celebration')),findsNothing);
+    expect(find.byKey(const ValueKey('evolution-celebration-back')),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -68,6 +73,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('evolve-action')));await tester.pump();
     expect(s.stage,0);expect(s.inventory['evolutionStone'],2);expect(sounds,isEmpty);
     expect(find.byKey(const ValueKey('evolution-celebration')),findsNothing);
+    expect(find.byKey(const ValueKey('evolution-celebration-back')),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

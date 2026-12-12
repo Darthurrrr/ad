@@ -20,6 +20,14 @@ class _SparkleFieldState extends State<SparkleField> with SingleTickerProviderSt
     _motion=AnimationController(vsync:this,duration:const Duration(seconds:32))
       ..addListener(_throttle)..repeat();
   }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _motion.stop();
+    } else if(!_motion.isAnimating) {
+      _motion.repeat();
+    }
+  }
   void _throttle(){final value=(_motion.value*320).floor()/320;if(value!=_frame.value)_frame.value=value;}
   @override void dispose(){_motion.dispose();_frame.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>IgnorePointer(child:RepaintBoundary(
@@ -37,12 +45,16 @@ class _FieldPainter extends CustomPainter {
     final random = math.Random(17);
     final paint = Paint();
     for (var i=0; i<count; i++) {
-      final x=random.nextDouble(); final y=random.nextDouble(); final radius=3.5+random.nextDouble()*4;
+      final x=random.nextDouble(); final y=random.nextDouble();
+      // Two depths with one controller: distant motes are smaller and drift
+      // less; nearby ones glide more noticeably. No extra running ticker.
+      final near=i.isEven;
+      final radius=(3.5+random.nextDouble()*4)*(near ? 1 : .48);
       final phase=random.nextDouble()*math.pi*2;
       final t=motion.value;
-      final px=(x*size.width+math.sin(t*math.pi*2+phase)*12).clamp(0.0,size.width).toDouble();
+      final px=(x*size.width+math.sin(t*math.pi*2+phase)*(near ? 12 : 5)).clamp(0.0,size.width).toDouble();
       final py=night ? (y*size.height+math.sin(t*math.pi*2+phase)*8) : ((y+t)%1)*size.height;
-      final opacity=(bright ? .45 : .22)+(bright ? .45 : .28)*(.5+.5*math.sin(t*math.pi*2+phase));
+      final opacity=((bright ? .45 : .22)+(bright ? .45 : .28)*(.5+.5*math.sin(t*math.pi*2+phase)))*(near ? 1 : .65);
       paint.color=(night ? const Color(0xffffe8a4) : color).withValues(alpha:opacity);
       canvas.save(); canvas.translate(px,py); canvas.rotate(phase+t*math.pi*2);
       if (night && i%3!=0) {
