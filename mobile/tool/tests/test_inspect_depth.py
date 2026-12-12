@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 import unittest
-from PIL import Image
+from PIL import Image, ImageChops
 
 spec = importlib.util.spec_from_file_location('inspect_depth', Path(__file__).resolve().parents[1] / 'inspect_depth.py')
 inspector = importlib.util.module_from_spec(spec)
@@ -57,6 +57,68 @@ class InspectDepthTest(unittest.TestCase):
             with Image.open(output / 'right_up.png') as image:
                 self.assertEqual(image.size, (24, 36))
                 self.assertEqual(image.getchannel('A').getextrema(), (255, 255))
+
+    def test_fitted_render_matches_regular_render(self):
+        layers = [(Image.new('RGBA', (140, 80), 'navy'), .012),
+                  (Image.new('RGBA', (140, 80), (240, 100, 100, 170)), .060)]
+        fitted = inspector.fit_layers(layers, (90, 160))
+        for tilt in ((0, 0), (-1, 1), (.4, -.7)):
+            self.assertIsNone(ImageChops.difference(inspector.render(layers, (90, 160), tilt),
+                                                     inspector.render_fitted(fitted, (90, 160), tilt)).getbbox())
+
+    def test_animation_generates_two_looping_motion_sweeps(self):
+        background = Image.new('RGBA', (160, 90), 'navy')
+        foreground = Image.new('RGBA', (160, 90))
+        for x in range(70, 90):
+            for y in range(40, 50):
+                foreground.putpixel((x, y), (255, 255, 255, 255))
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            inspector.write_motion_preview([(background, .012), (foreground, .060)], (160, 90), output)
+            for name in ('horizontal', 'vertical'):
+                with Image.open(output / f'motion_{name}.gif') as gif:
+                    self.assertEqual(gif.size, (160, 90))
+                    self.assertEqual(gif.info['loop'], 0)
+                    self.assertGreater(gif.n_frames, 4)
+                    first = gif.convert('RGB').copy()
+                    self.assertTrue(any(ImageChops.difference(first, self.frame(gif, n)).getbbox()
+                                        for n in range(1, gif.n_frames)))
+                    positions = []
+                    for index in range(gif.n_frames):
+                        rgb = self.frame(gif, index)
+                        # The white square is distinguishable from the navy background.
+                        box = rgb.convert('L').point(lambda value: 255 if value > 200 else 0).getbbox()
+                        self.assertIsNotNone(box)
+                        positions.append((box[0], box[1]))
+                    xs, ys = zip(*positions)
+                    if name == 'horizontal':
+                        self.assertGreater(max(xs) - min(xs), 1)
+                        self.assertEqual(max(ys), min(ys))
+                    else:
+                        self.assertGreater(max(ys) - min(ys), 1)
+                        self.assertEqual(max(xs), min(xs))
+
+    @staticmethod
+    def frame(gif, index):
+        gif.seek(index)
+        return gif.convert('RGB')
+
+    def test_animation_is_opt_in_from_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ('far', 'middle', 'front'):
+                image = Image.new('RGBA', (80, 45), 'navy' if name == 'far' else (0, 0, 0, 0))
+                if name == 'front':
+                    for x in range(32, 48):
+                        for y in range(16, 29):
+                            image.putpixel((x, y), (255, 255, 255, 255))
+                image.save(root / f'quest_moon_valley_{name}.png')
+            output = root / 'preview'
+            subprocess.run([sys.executable, str(spec.origin), 'quest_moon_valley', '--layers', str(root),
+                            '--width', '80', '--height', '45', '--output', str(output), '--animation'],
+                           check=True, capture_output=True, text=True)
+            self.assertTrue((output / 'motion_horizontal.gif').is_file())
+            self.assertTrue((output / 'motion_vertical.gif').is_file())
 
     def test_invalid_input(self):
         with self.assertRaises(ValueError):
