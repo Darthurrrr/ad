@@ -19,6 +19,15 @@ void main(){
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('disposing during the minimum delay cancels it and does not navigate', (tester) async {
+    var calls=0;
+    await tester.pumpWidget(MaterialApp(home:LoadingScreen(onReady:(){calls++;},particles:false,
+      minimumDuration:const Duration(seconds:10),prepareAssets:(_) async {})));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds:12));
+    expect(calls,0);expect(tester.takeException(),isNull);
+  });
   testWidgets('disposing loading screen does not navigate afterwards', (tester) async {
     final ready=Completer<void>();var calls=0;
     await tester.pumpWidget(MaterialApp(home:LoadingScreen(onReady:(){calls++;},particles:false,minimumDuration:Duration.zero,prepareAssets:(_)=>ready.future)));

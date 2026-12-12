@@ -1,4 +1,6 @@
 """Run test files in isolated, bounded processes to expose hangs in CI."""
+import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -16,11 +18,14 @@ def run(shard, total, timeout=120):
     for path in files[shard::total]:
         print(f'::notice title=Flutter test shard {shard + 1}::{escape(str(path))}', flush=True)
         with tempfile.TemporaryFile(mode='w+', encoding='utf-8') as output:
+            process = subprocess.Popen(['flutter', 'test', '--no-pub', '--reporter', 'json', str(path)],
+                                       stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
             try:
-                result = subprocess.run(['flutter', 'test', '--no-pub', '--reporter', 'json', str(path)],
-                                        stdout=output, stderr=subprocess.STDOUT, timeout=timeout, check=False)
-                code = result.returncode
+                code = process.wait(timeout=timeout)
             except subprocess.TimeoutExpired:
+                # Kill Flutter and its test-engine children before the next file.
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
                 code = 124
             output.seek(0)
             text = output.read()
