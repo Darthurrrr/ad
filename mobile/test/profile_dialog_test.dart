@@ -24,8 +24,9 @@ void main(){
     expect(find.byType(ProfileAvatarFrame),findsWidgets);expect(find.byType(LevelBadge),findsOneWidget);
     expect(find.byWidgetPredicate((w)=>w is Image && w.image is AssetImage && ((w.image as AssetImage).assetName=='assets/ui/profile_frame_art.png' || (w.image as AssetImage).assetName=='assets/ui/level_badge_art.png')),findsNothing);
     await tester.enterText(find.byType(TextField),'Луна');
-    await tester.ensureVisible(find.text('Сохранить'));await tester.pump();
-    await tester.tap(find.text('Сохранить'));await tester.pump(const Duration(milliseconds:400));
+    FocusManager.instance.primaryFocus?.unfocus();await tester.pump();
+    await tester.ensureVisible(find.byKey(const ValueKey('profile-save')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile-save')));await tester.pump(const Duration(milliseconds:400));
     expect(state.name,'Луна');expect(tester.takeException(),isNull);
   });
 }

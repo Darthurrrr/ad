@@ -13,7 +13,7 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),navigatorObservers:[homeRouteObserver],home:Home(s:s,play:(_){})));await tester.pump();
     await tester.tap(find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='20_shop.png'));
-    await tester.pump(const Duration(milliseconds:400));
+    await tester.pump();await tester.pump(const Duration(milliseconds:400));
     await tester.tap(find.text('Обмен и промокоды'));await tester.pump();
     expect(find.text('Тестовые алмазы'),findsNothing);
     await tester.enterText(find.byKey(const ValueKey('promo-input')),'1000');await tester.tap(find.byKey(const ValueKey('promo-submit')));await tester.pump();expect(s.gems,1060);
@@ -30,7 +30,7 @@ void main(){
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),navigatorObservers:[homeRouteObserver],home:Home(s:s,play:(_){})));
     await tester.pump();
     await tester.tap(find.byWidgetPredicate((w)=>w is IconAsset && w.asset=='20_shop.png'));
-    await tester.pump(const Duration(milliseconds:400));
+    await tester.pump();await tester.pump(const Duration(milliseconds:400));
     await tester.tap(find.text('Обмен и промокоды'));await tester.pump();
     await tester.enterText(find.byKey(const ValueKey('promo-input')),'1002');
     await tester.tap(find.byKey(const ValueKey('promo-submit')));await tester.pump();

@@ -79,9 +79,10 @@ void main() {
     samples.add(Offset.zero);await tester.pump();samples.add(const Offset(4,0));await tester.pump();
     expect(_perspectiveX(tester),greaterThan(0));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);await tester.pump();
-    expect(samples.hasListener,false);expect(_perspectiveX(tester),0);
+    // Paused bindings do not produce frames, but must unsubscribe immediately.
+    expect(samples.hasListener,false);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pump();
-    expect(samples.hasListener,true);samples.add(const Offset(4,0));await tester.pump();expect(_perspectiveX(tester),0);
+    expect(_perspectiveX(tester),0);expect(samples.hasListener,true);samples.add(const Offset(4,0));await tester.pump();expect(_perspectiveX(tester),0);
     nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>const Scaffold(body:Text('covered'))));
     await tester.pump();await tester.pump(const Duration(milliseconds:400));expect(samples.hasListener,false);
     nav.currentState!.pop();await tester.pump();await tester.pump(const Duration(milliseconds:400));
