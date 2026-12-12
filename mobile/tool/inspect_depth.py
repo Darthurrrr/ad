@@ -15,7 +15,7 @@ SPECIAL = {'sunlit_valley', 'underwater', 'sakura_valley', 'quest_moon_valley'}
 def plane_depths(scene):
     # Keep synchronized with _planes in lib/parallax_background.dart.
     if scene == 'journey_moonlit':
-        return [('far', .009), ('moon', .018), ('middle', .037), ('front', .064)]
+        return [('far', .009), ('middle', .037), ('front', .064)]
     return [('far', .012), ('middle', .018 if scene in SPECIAL else .033), ('front', .060)]
 
 

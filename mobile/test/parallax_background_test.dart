@@ -12,7 +12,7 @@ void main() {
 
   test('all prepared scene layers are bundled', () async {
     for (final name in parallaxLayers.values) {
-      for (final layer in ['far', if (name == 'journey_moonlit') 'moon', 'middle', 'front']) {
+      for (final layer in ['far', 'middle', 'front']) {
         final bytes = await rootBundle.load('assets/parallax/${name}_$layer.png');
         expect(bytes.lengthInBytes, greaterThan(1000));
       }
