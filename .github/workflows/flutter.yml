@@ -14,6 +14,10 @@ jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     defaults:
       run:
         working-directory: mobile
@@ -34,9 +38,4 @@ jobs:
           python tool/flutter_ci_annotations.py "$RUNNER_TEMP/flutter-analyze.log"
           exit "$result"
       - name: Run Flutter tests
-        run: |
-          set +e
-          flutter test --reporter json > "$RUNNER_TEMP/flutter-test.jsonl" 2>&1
-          result=$?
-          python tool/flutter_test_ci_annotations.py "$RUNNER_TEMP/flutter-test.jsonl" "$result"
-          exit "$result"
+        run: python -u tool/run_flutter_test_shard.py ${{ matrix.shard }} 4
