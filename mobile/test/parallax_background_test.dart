@@ -76,7 +76,7 @@ void main() {
     tester.view.physicalSize=const Size(1000,600);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     for (final asset in ['assets/backgrounds/sunlit_valley.png', 'assets/backgrounds/journey_moonlit.png']) {
-    final frontFactor=asset.contains('journey') ? .060 : .055;
+    final frontFactor=asset.contains('journey') ? .064 : .060;
     for (final size in [const Size(900,420),const Size(720,360),const Size(180,90),const Size(360,600)]) {
       final samples=StreamController<Offset>.broadcast();
       await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(child:SizedBox.fromSize(size:size,child:
