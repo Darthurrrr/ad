@@ -24,17 +24,18 @@ void main(){
     expect(s.gems,220);expect(s.claimMail('pet_reactions_update'),false);
     expect(s.hasMailReward,true);expect(s.claimMail('layered_valley_update'),true);expect(s.gems,280);expect(s.claimMail('layered_valley_update'),false);
     expect(s.hasMailReward,true);expect(s.claimMail('underwater_depth_update'),true);expect(s.gems,340);expect(s.claimMail('underwater_depth_update'),false);
+    expect(s.hasMailReward,true);expect(s.claimMail('sunlit_refinement_update'),true);expect(s.gems,400);expect(s.claimMail('sunlit_refinement_update'),false);
     expect(s.hasMailReward,false);s.deleteReadMail();
     await Future<void>.delayed(Duration.zero);s=ValleyState(prefs)..load();
-    expect(s.reactionsUpdateMailClaimed,true);expect(s.layeredValleyMailClaimed,true);expect(s.underwaterDepthMailClaimed,true);
+    expect(s.reactionsUpdateMailClaimed,true);expect(s.layeredValleyMailClaimed,true);expect(s.underwaterDepthMailClaimed,true);expect(s.sunlitRefinementMailClaimed,true);
     expect(s.deletedMail,containsAll(['marine_update','pet_reactions_update']));
-    expect(s.claimMail('marine_update'),false);expect(s.claimMail('pet_reactions_update'),false);
+    expect(s.claimMail('marine_update'),false);expect(s.claimMail('pet_reactions_update'),false);expect(s.claimMail('sunlit_refinement_update'),false);
   });
   test('unclaimed read mail is not deleted; claim all is idempotent',() async {
     final s=ValleyState(await SharedPreferences.getInstance());
     s.markMailRead('marine_update');s.deleteReadMail();
     expect(s.deletedMail,isNot(contains('marine_update')));
-    s.claimAllMail();expect(s.gems,350);s.claimAllMail();expect(s.gems,350);
+    s.claimAllMail();expect(s.gems,410);s.claimAllMail();expect(s.gems,410);
     expect(s.hasMailReward,false);s.deleteReadMail();expect(s.deletedMail,containsAll(['welcome','marine_update','pet_reactions_update']));
   });
   test('old saves receive the new update once without reviving old rewards',() async {
@@ -49,7 +50,8 @@ void main(){
     await Future<void>.delayed(Duration.zero);s=ValleyState(prefs)..load();
     expect(s.claimMail('pet_reactions_update'),false);expect(s.hasMailReward,true);
     expect(s.claimMail('layered_valley_update'),true);expect(s.claimMail('layered_valley_update'),false);expect(s.hasMailReward,true);
-    expect(s.claimMail('underwater_depth_update'),true);expect(s.claimMail('underwater_depth_update'),false);expect(s.hasMailReward,false);
+    expect(s.claimMail('underwater_depth_update'),true);expect(s.claimMail('underwater_depth_update'),false);expect(s.hasMailReward,true);
+    expect(s.claimMail('sunlit_refinement_update'),true);expect(s.claimMail('sunlit_refinement_update'),false);expect(s.hasMailReward,false);
   });
   test('all new sea pets belong to the right summon pool',() async {
     final s=ValleyState(await SharedPreferences.getInstance());
@@ -68,9 +70,9 @@ void main(){
     tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(home:MailScreen(state:s)));await tester.pump();
-    expect(find.text('Обновление: глубины долины'),findsWidgets);expect(find.textContaining('60 алмазов'),findsWidgets);
+    expect(find.text('Обновление: дневная долина'),findsWidgets);expect(find.textContaining('60 алмазов'),findsWidgets);
     await tester.tap(find.byKey(const ValueKey('mail-claim')));await tester.pump();expect(s.gems,120);
-    await tester.tap(find.byKey(const ValueKey('mail-claim-all')));await tester.pump();expect(s.gems,350);
+    await tester.tap(find.byKey(const ValueKey('mail-claim-all')));await tester.pump();expect(s.gems,410);
     await tester.tap(find.byKey(const ValueKey('mail-delete-read')));await tester.pump();
     expect(s.deletedMail,containsAll(['welcome','marine_update','pet_reactions_update']));expect(find.text('Писем нет'),findsOneWidget);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
