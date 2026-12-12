@@ -10,6 +10,18 @@ class FixedRandom implements Random {
   @override bool nextBool() => value.isOdd;
   @override double nextDouble() => value / 100;
 }
+class DuplicateShadowRandom implements Random {
+  int calls=0;
+  @override int nextInt(int max) {
+    if (calls++==0) return 99; // Do not upgrade the egg.
+    final pool=pets.where((p)=>p.rarity=='common' && p.summonable && !p.eventOnly).toList();
+    final index=pool.indexWhere((p)=>p.id=='shadow_cat');
+    if (index<0 || index>=max) throw StateError('Сумрак is absent from the common pool');
+    return index;
+  }
+  @override bool nextBool()=>false;
+  @override double nextDouble()=>0;
+}
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late ValleyState state;
@@ -29,7 +41,8 @@ void main() {
   });
   test('duplicates are converted once', () {
     state.buyEgg(); HatchResult? result;
-    for(var i=0;i<eggActions[0];i++) { result=state.hitEgg(FixedRandom(95)); }
+    final random=DuplicateShadowRandom();
+    for(var i=0;i<eggActions[0];i++) { result=state.hitEgg(random); }
     expect(result!.pet.id,'shadow_cat'); expect(result.isNew,isFalse); expect(state.gems,2);
   });
   test('cracks progress monotonically for every rarity and reset only on upgrade', () async {

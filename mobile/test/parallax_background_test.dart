@@ -12,7 +12,7 @@ void main() {
 
   test('all prepared scene layers are bundled', () async {
     for (final name in parallaxLayers.values) {
-      for (final layer in ['far', if (name == 'journey_moonlit') 'moon', 'middle', 'front']) {
+      for (final layer in ['far', 'middle', 'front']) {
         final bytes = await rootBundle.load('assets/parallax/${name}_$layer.png');
         expect(bytes.lengthInBytes, greaterThan(1000));
       }
@@ -46,13 +46,13 @@ void main() {
   });
 
   testWidgets('tilt moves the three planes at different speeds and disabling restores art', (tester) async {
-    final samples = StreamController<Offset>.broadcast();
+    final samples = StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     Future<void> show(bool enabled, {bool reduced = false}) => tester.pumpWidget(MaterialApp(
       builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: reduced),child: child!),
       home: ParallaxBackground(asset: 'assets/backgrounds/sunlit_valley.png', enabled: enabled, samples: samples.stream)));
     await show(true);
-    for (var i = 0; i < 50 && !samples.hasListener; i++) { await tester.pump(const Duration(milliseconds: 100)); }
+    for (var i = 0; i < 50 && !samples.hasListener; i++) { await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30))); await tester.pump(const Duration(milliseconds: 100)); }
     expect(samples.hasListener, true);
     samples.add(Offset.zero);await tester.pump();
     samples.add(const Offset(4, 2));await tester.pump();
@@ -78,10 +78,10 @@ void main() {
     for (final asset in ['assets/backgrounds/sunlit_valley.png', 'assets/backgrounds/journey_moonlit.png']) {
     final frontFactor=asset.contains('journey') ? .064 : .060;
     for (final size in [const Size(900,420),const Size(720,360),const Size(180,90),const Size(360,600)]) {
-      final samples=StreamController<Offset>.broadcast();
+      final samples=StreamController<Offset>.broadcast(sync:true);
       await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(child:SizedBox.fromSize(size:size,child:
         ParallaxBackground(asset:asset,enabled:true,samples:samples.stream))))));
-      for (var i=0;i<50 && !samples.hasListener;i++) {await tester.pump(const Duration(milliseconds:100));}
+      for (var i=0;i<50 && !samples.hasListener;i++) {await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds:30)));await tester.pump(const Duration(milliseconds:100));}
       expect(samples.hasListener,true);
       samples.add(Offset.zero);await tester.pump();
       for (var i=0;i<45;i++) {samples.add(const Offset(1,0));await tester.pump();}
@@ -116,13 +116,14 @@ void main() {
   });
 
   testWidgets('covered routes and paused app release the motion listener', (tester) async {
-    final samples = StreamController<Offset>.broadcast();
+    final samples = StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     final nav = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(navigatorKey:nav,home:ParallaxBackground(
       asset:'assets/backgrounds/journey_moonlit.png',enabled:true,samples:samples.stream)));
     Future<void> waitForListener(bool expected) async {
       for (var i=0;i<50 && samples.hasListener!=expected;i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds:30)));
         await tester.pump(const Duration(milliseconds:100));
       }
       expect(samples.hasListener,expected);
@@ -130,12 +131,10 @@ void main() {
     await waitForListener(true);
     samples.add(Offset.zero);await tester.pump();
     expect(find.byKey(const ValueKey('parallax-front')),findsOneWidget);
-    expect(find.byKey(const ValueKey('parallax-moon')),findsOneWidget);
     samples.add(const Offset(4,2));await tester.pump();
     final far=tester.widget<Transform>(find.byKey(const ValueKey('parallax-far'))).transform.entry(0,3).abs();
-    final moon=tester.widget<Transform>(find.byKey(const ValueKey('parallax-moon'))).transform.entry(0,3).abs();
     final middle=tester.widget<Transform>(find.byKey(const ValueKey('parallax-middle'))).transform.entry(0,3).abs();
-    expect(moon,greaterThan(far));expect(middle,greaterThan(moon));
+    expect(middle,greaterThan(far));
     nav.currentState!.push(MaterialPageRoute<void>(builder:(_)=>const Scaffold(body:Text('next'))));
     await tester.pump();await tester.pump(const Duration(milliseconds:400));
     await waitForListener(false);
@@ -149,7 +148,7 @@ void main() {
   });
 
   testWidgets('unknown scenes remain static without opening sensor stream', (tester) async {
-    final samples=StreamController<Offset>.broadcast();
+    final samples=StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);
     await tester.pumpWidget(MaterialApp(home:ParallaxBackground(
       asset:'assets/backgrounds/path_islands.jpg',enabled:true,samples:samples.stream)));

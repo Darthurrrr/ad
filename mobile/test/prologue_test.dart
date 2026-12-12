@@ -40,7 +40,7 @@ void main() {
     state=reload();expect(state.prologueStep,10);expect(state.hits,2);expect(state.owned,isNot(contains('shadow_cat')));
     HatchResult? result;
     for(var i=2;i<eggActions[0];i++) {result=state.hitStarterEgg();}
-    expect(result!.pet.id,'shadow_cat');expect(result!.isNew,isTrue);
+    expect(result!.pet.id,'shadow_cat');expect(result.isNew,isTrue);
     expect(state.eggs,0);expect(state.owned.where((id)=>id=='shadow_cat').length,1);
     state=reload();expect(state.prologueStep,11);expect(state.owned,contains('shadow_cat'));
     expect(state.hitStarterEgg(),isNull);expect(state.classicHatches,0);expect(state.eventHatches,0);

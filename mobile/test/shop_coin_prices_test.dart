@@ -33,7 +33,7 @@ void main() {
     await tester.ensureVisible(find.text('12000 монет'));await tester.pump();
     await tester.tap(find.text('12000 монет'));await tester.pump();
     expect(state.inventory['xp3'],1);expect(state.coins,0);expect(state.gems,60);
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump();
     final restored=ValleyState(prefs)..load();
     expect(restored.inventory['streakFreeze'],1);expect(restored.inventory['xp15'],1);
     expect(restored.inventory['xp2'],1);expect(restored.inventory['xp3'],1);

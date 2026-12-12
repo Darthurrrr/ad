@@ -43,7 +43,7 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
   // Travel is a fraction of the shorter viewport side, so a small window
   // cannot expose the edge and a larger screen still shows visible movement.
   List<(String, double)> get _planes => _scene == 'journey_moonlit'
-    ? const [('far', .009), ('moon', .018), ('middle', .037), ('front', .064)]
+    ? const [('far', .009), ('middle', .037), ('front', .064)]
     : _scene == 'sunlit_valley' || _scene == 'underwater' || _scene == 'sakura_valley' || _scene == 'quest_moon_valley'
       ? const [('far', .012), ('middle', .018), ('front', .060)]
       : const [('far', .012), ('middle', .033), ('front', .060)];

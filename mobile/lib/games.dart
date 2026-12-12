@@ -96,7 +96,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
         if(widget.s.particles) EggEmbers(animation:glow),
         if(widget.s.particles) EggOrbit(animation:glow,color:color),
         if(widget.s.particles) SparkleBurst(animation:impact,color:const Color(0xffffe6aa)),
-        SlashEffectOverlay(enabled:widget.s.particles,child:StrokeInteraction(
+        SizedBox.square(dimension:MediaQuery.sizeOf(context).height*.82,child:SlashEffectOverlay(enabled:widget.s.particles,child:StrokeInteraction(
           key:const ValueKey('ritual-egg'),onStroke:hit,allowTap:!widget.tutorial,
           child:AnimatedBuilder(animation:impact,builder:(context,child) {
             final t=impact.value;
@@ -104,7 +104,7 @@ class _EggScreenState extends State<EggScreen> with TickerProviderStateMixin {
             final scale=1+sin(t*pi)*(1-t)*.09;
             return Transform.rotate(angle:shake,child:Transform.scale(scale:scale,child:child));
           },child:AnimatedSwitcher(duration:const Duration(milliseconds:200),child:Image.asset(shownEgg,key:ValueKey(shownEgg),height:MediaQuery.sizeOf(context).height*.82,fit:BoxFit.contain))),
-        )),
+        ))),
       ]))) else IgnorePointer(ignoring:blackout || busy,child:GestureDetector(
         key:const ValueKey('hatch-continue'),behavior:HitTestBehavior.opaque,onTap:(){
           if(widget.tutorial) {widget.s.advancePrologue();return;}

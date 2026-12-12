@@ -15,7 +15,7 @@ void main(){
     await tester.ensureVisible(find.text('Начать путешествие'));await tester.tap(find.text('Начать путешествие'));await tester.pump();
     expect(s.profileRegistered,false);expect(find.text('Введи имя, чтобы начать'),findsOneWidget);
     await tester.enterText(find.byType(TextField),'Луна');await tester.ensureVisible(find.text('Начать путешествие'));await tester.tap(find.text('Начать путешествие'));await tester.pump();
-    expect(s.profileRegistered,true);expect(s.name,'Луна');await Future<void>.delayed(Duration.zero);
+    expect(s.profileRegistered,true);expect(s.name,'Луна');await tester.pump();
     final restored=ValleyState(prefs)..load();expect(restored.profileRegistered,true);expect(restored.name,'Луна');expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
