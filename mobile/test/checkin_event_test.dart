@@ -34,7 +34,7 @@ void main(){
     now=DateTime(2026,3,4,12);await tester.pump(const Duration(seconds:30));
     expect(find.byKey(const ValueKey('checkin-available-1')),findsOneWidget);
     expect(find.byKey(const ValueKey('checkin-claimed-1')),findsNothing);
-    await Future<void>.delayed(Duration.zero);final restored=ValleyState(prefs)..load();expect(restored.checkinDay,2);expect(restored.coins,220);
+    await tester.pump();final restored=ValleyState(prefs)..load();expect(restored.checkinDay,2);expect(restored.coins,220);
     await tester.tap(find.byKey(const ValueKey('event-weekly')));await tester.pump();
     expect(find.byType(CheckinEventScreen),findsNothing);expect(find.textContaining('Тренировки ·'),findsOneWidget);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());

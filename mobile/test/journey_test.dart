@@ -57,7 +57,7 @@ void main(){
     s.journeyCompleted=4;
     await tester.pumpWidget(MaterialApp(theme:valleyTheme(),home:JourneyScreen(state:s,play:(_){})));await tester.pump();
     for(var i=4;i<8;i++) expect(find.byKey(ValueKey('journey-node-$i')),findsOneWidget);
-    await tester.tap(find.byIcon(Icons.chevron_left));await tester.pump();await tester.pump(const Duration(milliseconds:700));
+    await tester.tap(find.widgetWithIcon(IconButton,Icons.chevron_left));await tester.pump();await tester.pump(const Duration(milliseconds:700));
     expect(find.byKey(const ValueKey('journey-node-0')),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());

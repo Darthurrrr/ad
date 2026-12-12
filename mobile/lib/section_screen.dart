@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'app_theme.dart';
 import 'parallax_background.dart';
 
 /// Fixed navigation and background; only the content pane scrolls as needed.

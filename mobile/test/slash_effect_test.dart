@@ -36,7 +36,7 @@ void main() {
     final gesture=await tester.startGesture(start);await gesture.moveTo(box.localToGlobal(const Offset(75,35)));await tester.pump();
     expect(painter().points.first.dx,closeTo(25,.1));expect(painter().points.first.dy,closeTo(35,.1));
     expect(painter().points.last.dx,closeTo(75,.1));expect(painter().points.last.dy,closeTo(35,.1));
-    await gesture.up();await tester.pump(const Duration(milliseconds:400));expect(painter().points,isEmpty);
+    await gesture.up();await tester.pump();await tester.pump(const Duration(milliseconds:400));expect(painter().points,isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
