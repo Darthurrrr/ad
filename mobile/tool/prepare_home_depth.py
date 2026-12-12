@@ -85,8 +85,8 @@ def repaired(original, plate, opaque):
  return Image.fromarray(np.rint(np.asarray(original,dtype=np.float32)*(1-weight)+np.asarray(plate,dtype=np.float32)*weight).clip(0,255).astype('uint8'),'RGB')
 
 for scene,(source,front_polys,middle_poly) in SCENES.items():
- if scene=='sunlit_valley':
-  print(scene,'uses prepare_sunlit_layers.py; skipped')
+ if scene in ('sunlit_valley','underwater'):
+  print(scene,'uses its dedicated contour generator; skipped')
   continue
  if len(sys.argv)>1 and scene not in sys.argv[1:]: continue
  original=Image.open(ROOT/'assets/backgrounds'/source).convert('RGB');w,h=original.size
