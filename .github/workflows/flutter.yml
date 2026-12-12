@@ -1,10 +1,6 @@
 name: Flutter checks
 
 on:
-  push:
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/flutter.yml'
   pull_request:
     paths:
       - 'mobile/**'
@@ -29,5 +25,12 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos
+      - name: Analyze Flutter sources
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > "$RUNNER_TEMP/flutter-analyze.log" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/flutter-analyze.log"
+          python tool/flutter_ci_annotations.py "$RUNNER_TEMP/flutter-analyze.log"
+          exit "$result"
       - run: flutter test
