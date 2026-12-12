@@ -12,6 +12,7 @@ LOCATION = re.compile(r'(?:^|\s)(test/[\w./-]+\.dart)\s+(\d+):(\d+)')
 def annotate(text, failed):
     names = {}
     errors = []
+    output_by_test = {}
     for line in text.splitlines():
         try:
             event = json.loads(line)
@@ -22,16 +23,19 @@ def annotate(text, failed):
         if event.get('type') == 'testStart':
             test = event.get('test', {})
             names[test.get('id')] = test.get('name', 'Flutter test')
+        elif event.get('type') == 'print':
+            output_by_test.setdefault(event.get('testID'), []).append(str(event.get('message', '')))
         elif event.get('type') == 'error':
             message = str(event.get('error', 'Unknown error'))
             trace = str(event.get('stackTrace', ''))
             label = names.get(event.get('testID'), 'Flutter test')
-            errors.append((label, message, trace))
-    for label, message, trace in errors:
+            errors.append((event.get('testID'), label, message, trace))
+    for test_id, label, message, trace in errors:
         match = LOCATION.search(trace)
         location = (f' file=mobile/{match.group(1)},line={match.group(2)},col={match.group(3)}'
                     if match else '')
-        description = f'{label}\n{message}\n{trace}'[:6000]
+        printed = '\n'.join(output_by_test.get(test_id, []))
+        description = f'{label}\n{message}\n{trace}\n{printed}'[:12000]
         print(f'::error{location}::{escape(description)}')
     if failed and not errors:
         print('::error::Flutter test failed without a structured error. Output tail: '
