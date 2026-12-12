@@ -125,6 +125,11 @@ EXTRA_PLANES = {
 }
 
 for scene, (source, front_polys, middle_polys) in SCENES.items():
+    # These scenes have newer broad depth reconstructions; never replace
+    # them with the older cutout-based version by running this legacy tool.
+    if scene in {'sunlit_valley', 'sakura_valley', 'underwater', 'journey_moonlit', 'quest_moon_valley', 'summon_hall', 'shop_art', 'collection_art', 'inventory_art', 'festival_scene', 'prologue_world', 'egg_opening_user'}:
+        print(scene, 'uses prepare_home_depth.py; skipped')
+        continue
     if len(sys.argv) > 1 and scene not in sys.argv[1:]:
         continue
     im = Image.open(ROOT / 'assets/backgrounds' / source).convert('RGB')

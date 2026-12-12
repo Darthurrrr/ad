@@ -18,7 +18,32 @@ ThemeData valleyTheme() {
     scaffoldBackgroundColor: const Color(0xff160e2c),
     colorScheme: const ColorScheme.dark(primary: ValleyColors.gold, secondary: Color(0xffb5e7de), surface: ValleyColors.panel),
     textTheme: base.textTheme.apply(bodyColor: ValleyColors.text, displayColor: ValleyColors.text),
-    cardTheme: CardThemeData(color: const Color(0xff382752), shape: rounded),
+    // Shared surfaces and controls give the different sections one visual
+    // language without changing their layout, artwork or interaction rules.
+    cardTheme: CardThemeData(color: const Color(0xff382752), elevation:0,
+      shape: RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+        side:const BorderSide(color:Color(0x99b59aca)))),
+    chipTheme: ChipThemeData(
+      backgroundColor:const Color(0xff342348), selectedColor:const Color(0xff6d527f),
+      disabledColor:const Color(0xff393044),
+      labelStyle:const TextStyle(color:ValleyColors.text,fontWeight:FontWeight.w600),
+      secondaryLabelStyle:const TextStyle(color:ValleyColors.text),
+      side:const BorderSide(color:Color(0xffa68acf)),
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),
+    outlinedButtonTheme:OutlinedButtonThemeData(style:OutlinedButton.styleFrom(
+      foregroundColor:ValleyColors.text,backgroundColor:const Color(0xff382752),
+      side:const BorderSide(color:ValleyColors.border),minimumSize:const Size(48,44),
+      shape:rounded,textStyle:const TextStyle(fontWeight:FontWeight.w700))),
+    dividerTheme:const DividerThemeData(color:Color(0x779f83c1),thickness:1),
+    progressIndicatorTheme:const ProgressIndicatorThemeData(
+      color:ValleyColors.gold,linearTrackColor:Color(0xff4c3b62),
+      circularTrackColor:Color(0xff4c3b62)),
+    switchTheme:SwitchThemeData(
+      thumbColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.disabled)
+        ? const Color(0xffa79aad) : states.contains(WidgetState.selected) ? ValleyColors.gold : const Color(0xffd2c5e0)),
+      trackColor:WidgetStateProperty.resolveWith((states)=>states.contains(WidgetState.selected)
+        ? const Color(0xff715382) : const Color(0xff3c2b50)),
+      trackOutlineColor:WidgetStateProperty.all(const Color(0xffa68acf))),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(
       foregroundColor: const Color(0xff2e1b4a), backgroundColor: ValleyColors.gold,
       disabledBackgroundColor: const Color(0xff625472), disabledForegroundColor: const Color(0xffd0c6d6),

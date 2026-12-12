@@ -76,7 +76,7 @@ void main() {
     tester.view.physicalSize=const Size(1000,600);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     for (final asset in ['assets/backgrounds/sunlit_valley.png', 'assets/backgrounds/journey_moonlit.png']) {
-    final frontFactor=asset.contains('journey') ? .060 : .055;
+    final frontFactor=asset.contains('journey') ? .064 : .060;
     for (final size in [const Size(900,420),const Size(720,360),const Size(180,90),const Size(360,600)]) {
       final samples=StreamController<Offset>.broadcast();
       await tester.pumpWidget(MaterialApp(home:Scaffold(body:Center(child:SizedBox.fromSize(size:size,child:
@@ -87,8 +87,8 @@ void main() {
       for (var i=0;i<45;i++) {samples.add(const Offset(1,0));await tester.pump();}
       final moderateMatrix=tester.widget<Transform>(find.byKey(const ValueKey('parallax-front'))).transform;
       final moderate=moderateMatrix.entry(0,3).abs();
-      expect(moderate,greaterThan(size.shortestSide*frontFactor*.30));
-      expect(moderate,lessThan(size.shortestSide*frontFactor*.34));
+      expect(moderate,greaterThan(size.shortestSide*frontFactor*.35));
+      expect(moderate,lessThan(size.shortestSide*frontFactor*.38));
       for (var i=0;i<45;i++) {samples.add(const Offset(3,3));await tester.pump();}
       Offset offset(String layer) {
         final matrix=tester.widget<Transform>(find.byKey(ValueKey('parallax-$layer'))).transform;

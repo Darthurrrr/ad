@@ -40,164 +40,151 @@ class PlayerStarPianoAudio implements StarPianoAudio {
   @override void dispose(){for(final voice in voices){voice.dispose();}comet.dispose();}
 }
 
-class _FallingNote {
-  _FallingNote(this.id,this.lane,this.note,this.comet,this.born);
-  final int id,lane,note;final bool comet;final double born;
-  bool done=false;
+/// Fixed chart so each note has a predictable musical time and trajectory.
+class PianoCue {
+  const PianoCue(this.time,this.lane,this.pitch,{this.endLane});
+  final double time; final int lane,pitch; final int? endLane;
+  bool get isLong=>endLane!=null;
 }
+const pianoChart=<PianoCue>[
+  PianoCue(2.8,0,0),PianoCue(3.5,2,2),PianoCue(4.2,4,4),PianoCue(4.9,1,3,endLane:2),
+  PianoCue(6.3,3,5),PianoCue(7.0,1,2),PianoCue(7.7,4,6),PianoCue(8.4,2,4,endLane:3),
+  PianoCue(9.8,0,0),PianoCue(10.5,3,3),PianoCue(11.2,1,2),PianoCue(11.9,4,5,endLane:3),
+  PianoCue(13.3,2,4),PianoCue(14.0,0,1),PianoCue(14.7,3,5),PianoCue(15.4,1,3,endLane:0),
+  PianoCue(16.8,4,6),PianoCue(17.5,2,4),PianoCue(18.2,1,2),PianoCue(18.9,2,5),
+];
+
+/// Geometry shared by painting and hit testing. t=1 is the luminous hit arc.
+Offset pianoPath(Size size,double lane,double t) {
+  final x=.14+lane*.18;
+  final bend=(x-.5)/.36;
+  final end=Offset(size.width*x,size.height*(.76+.17*(1-bend*bend)));
+  final start=Offset(size.width*(.5+(x-.5)*.16),size.height*.055);
+  return Offset.lerp(start,end,t.clamp(0.0,1.0).toDouble())!;
+}
+const pianoLead=2.5, pianoWindow=.28, pianoHold=1.25;
 
 class StarPianoScreen extends StatefulWidget {
   const StarPianoScreen({super.key,required this.state,this.random,this.audio});
   final ValleyState state;
   final math.Random? random;
-  /// Optional output for deterministic tests; ownership remains with this screen.
   final StarPianoAudio? audio;
   @override State<StarPianoScreen> createState()=>_StarPianoScreenState();
 }
-class _StarPianoScreenState extends State<StarPianoScreen> with WidgetsBindingObserver {
-  static const int noteCount=20;
-  static const double spacing=1.05,fallTime=4.0;
-  static const colors=[Color(0xff8fffbc),Color(0xff7edcff),Color(0xffffa7dd),Color(0xffffdd83),Color(0xffc2a5ff)];
+class _StarPianoScreenState extends State<StarPianoScreen> with SingleTickerProviderStateMixin,WidgetsBindingObserver {
   late final StarPianoAudio audio;
-  late final math.Random random;
-  final notes=<_FallingNote>[];
-  Timer? timer;
+  late final AnimationController clock;
+  final done=<int>{};
   ValueChanged<bool>? pianoMusic;
   bool started=false,finished=false;
-  int correct=0,errors=0,spawned=0;
-  double time=0;
-  int? pointer,heldId;
-  Offset? dragOrigin;
-  double dragDistance=0;
-  @override void initState(){super.initState();audio=widget.audio??PlayerStarPianoAudio();random=widget.random??math.Random();widget.state.addListener(_settingsChanged);WidgetsBinding.instance.addObserver(this);}
-  void _settingsChanged(){if(!widget.state.sound) audio.stopAll();}
-  @override void didChangeDependencies(){
-    super.didChangeDependencies();
-    final next=TrainingMusicScope.maybeOf(context)?.onPianoChanged;
-    if(next!=pianoMusic && started && !finished){pianoMusic?.call(false);next?.call(true);}
-    pianoMusic=next;
+  int correct=0,errors=0;
+  int? pointer,holding;
+  Offset? finger;
+  double lastGood=0;
+  Size? fieldSize;
+  static const colors=[Color(0xff80f3b2),Color(0xff84d9ff),Color(0xffdfb0ff),Color(0xffffd274),Color(0xffffa2cb)];
+  double get time=>clock.value*21.0;
+  @override void initState(){
+    super.initState();audio=widget.audio??PlayerStarPianoAudio();widget.state.addListener(_settingsChanged);WidgetsBinding.instance.addObserver(this);
+    clock=AnimationController(vsync:this,duration:const Duration(seconds:21),animationBehavior:AnimationBehavior.preserve)..addListener(_tick);
   }
-  @override void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state!=AppLifecycleState.resumed && started && !finished){
-      timer?.cancel();audio.stopAll();pianoMusic?.call(false);
-      setState((){started=false;pointer=null;heldId=null;});
-    }
-  }
-  void begin(){
-    timer?.cancel();audio.stopAll();pianoMusic?.call(true);
-    setState((){started=true;finished=false;time=0;correct=0;errors=0;spawned=0;pointer=null;heldId=null;notes.clear();});
-    _spawn();
-    timer=Timer.periodic(const Duration(milliseconds:50),(_)=>_tick());
-  }
-  void _spawn(){
-    final id=spawned++;
-    final comet=id%4==3;
-    // Each session includes green and the other four tail colours.
-    final lane=comet ? (id~/4)%5 : random.nextInt(5);
-    notes.add(_FallingNote(id,lane,id%7,comet,time));
-  }
+  void _settingsChanged(){if(!widget.state.sound)audio.stopAll();}
+  @override void didChangeDependencies(){super.didChangeDependencies();final next=TrainingMusicScope.maybeOf(context)?.onPianoChanged;if(next!=pianoMusic && started&&!finished){pianoMusic?.call(false);next?.call(true);}pianoMusic=next;}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed && started&&!finished){clock.stop();audio.stopAll();pianoMusic?.call(false);setState((){started=false;pointer=null;holding=null;});}}
+  void begin(){clock.stop();audio.stopAll();pianoMusic?.call(true);setState((){started=true;finished=false;correct=0;errors=0;pointer=null;holding=null;finger=null;done.clear();});clock.forward(from:0);}
   void _tick(){
-    if(!mounted || !started || finished) return;
-    setState((){
-      time+=.05;
-      if(spawned<noteCount && time>=spawned*spacing) _spawn();
-      for(final n in notes){
-        if(!n.done && time-n.born>=fallTime){
-          n.done=true;errors++;
-          if(heldId==n.id){audio.stopComet();heldId=null;pointer=null;}
-        }
-      }
-      notes.removeWhere((n)=>n.done && n.id!=heldId);
-    });
-    if(spawned==noteCount && notes.isEmpty) finish();
+    if(!started||finished)return;
+    for(var i=0;i<pianoChart.length;i++){
+      if(!done.contains(i)&&holding!=i&&time>pianoChart[i].time+pianoWindow){done.add(i);errors++;}
+    }
+    if(holding!=null){
+      final cue=pianoChart[holding!];
+      if(fieldSize!=null && finger!=null && (holdPosition(cue,fieldSize!)-finger!).distance<math.max(38.0,fieldSize!.width*.065)) lastGood=time;
+      if(time>lastGood+.30){_endHold(false);}
+      else if(time>=cue.time+pianoHold){_endHold(true);}
+    }
+    if(time>=20.5){finish();return;}
+    setState((){});
+  }
+  void _endHold(bool success){
+    if(holding==null)return;
+    done.add(holding!);if(success){correct++;}else{errors++;}
+    audio.stopComet();holding=null;pointer=null;finger=null;
   }
   void finish(){
-    if(finished || !started) return;
-    timer?.cancel();audio.stopAll();pianoMusic?.call(false);
+    if(finished||!started)return;
+    clock.stop();if(holding!=null)_endHold(false);audio.stopAll();pianoMusic?.call(false);
     widget.state.recordGame('Звёздное пианино',correct,errors,[],(time*1000).round(),gameId:'star_piano');
-    setState((){finished=true;pointer=null;heldId=null;});
+    setState(()=>finished=true);
   }
-  Offset position(_FallingNote n,Size size){
-    return Offset(size.width*(n.lane+.5)/5, size.height*((time-n.born)/fallTime));
+  Offset holdPosition(PianoCue cue,Size size){
+    final p=((time-cue.time)/pianoHold).clamp(0.0,1.0).toDouble();
+    return pianoPath(size,cue.lane+(cue.endLane!-cue.lane)*p,1);
   }
   void down(PointerDownEvent e,Size size){
-    if(pointer!=null) return;
-    for(final n in notes.reversed){
-      if(n.done || (position(n,size)-e.localPosition).distance>32) continue;
-      if(!n.comet){
-        n.done=true;correct++;if(widget.state.sound) audio.note(n.note);setState((){});
-      } else {
-        pointer=e.pointer;heldId=n.id;dragOrigin=e.localPosition;dragDistance=0;
-        if(widget.state.sound) audio.startComet(n.note);
-        setState((){});
-      }
-      return;
+    if(pointer!=null)return;
+    int? best;double distance=double.infinity;
+    for(var i=0;i<pianoChart.length;i++){
+      final c=pianoChart[i];if(done.contains(i)||(time-c.time).abs()>pianoWindow)continue;
+      final d=(pianoPath(size,c.lane.toDouble(),1)-e.localPosition).distance;
+      if(d<math.max(34.0,size.width*.055)&&d<distance){best=i;distance=d;}
     }
+    if(best==null)return;
+    final cue=pianoChart[best];
+    if(cue.isLong){pointer=e.pointer;holding=best;finger=e.localPosition;lastGood=time;if(widget.state.sound)audio.startComet(cue.pitch);}
+    else {done.add(best);correct++;if(widget.state.sound)audio.note(cue.pitch);}
+    setState((){});
   }
   void move(PointerMoveEvent e,Size size){
-    if(pointer!=e.pointer || heldId==null || dragOrigin==null) return;
-    final origin=dragOrigin!;
-    // Trace upward along the tail, not merely a tap or a sideways swipe.
-    if((e.localPosition.dx-origin.dx).abs()>size.width/5*.65) return;
-    dragDistance=math.max(dragDistance,origin.dy-e.localPosition.dy);
-    if(dragDistance>=math.min(65.0,size.height*.22)){
-      final matches=notes.where((n)=>n.id==heldId);
-      if(matches.isNotEmpty && !matches.first.done){matches.first.done=true;correct++;}
-      audio.stopComet();pointer=null;heldId=null;setState((){});
-    }
+    if(pointer!=e.pointer||holding==null)return;
+    finger=e.localPosition;
+    if((holdPosition(pianoChart[holding!],size)-finger!).distance<math.max(38.0,size.width*.065))lastGood=time;
   }
-  void up(PointerEvent e){
-    if(e.pointer!=pointer) return;
-    audio.stopComet();pointer=null;heldId=null;dragOrigin=null;setState((){});
-  }
-  @override void dispose(){timer?.cancel();if(started&&!finished)pianoMusic?.call(false);widget.state.removeListener(_settingsChanged);WidgetsBinding.instance.removeObserver(this);audio.stopAll();audio.dispose();super.dispose();}
+  void up(PointerEvent e){if(pointer!=e.pointer)return;_endHold(false);setState((){});}
+  @override void dispose(){clock.dispose();if(started&&!finished)pianoMusic?.call(false);widget.state.removeListener(_settingsChanged);WidgetsBinding.instance.removeObserver(this);audio.stopAll();audio.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final accuracy=(100*correct/math.max(1,correct+errors)).round();
-    return Scaffold(body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-      Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),
-        const Expanded(child:Text('ЗВЁЗДНОЕ ПИАНИНО',textAlign:TextAlign.center,style:TextStyle(color:ValleyColors.gold,fontSize:18,fontWeight:FontWeight.bold))),
-        Text(started&&!finished?'✦ $correct':'')]),
-      Expanded(child:!started || finished ? Center(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Text('♫ ✦',style:TextStyle(color:ValleyColors.gold,fontSize:48)),
-        Text(finished?'Поймано: $correct / $noteCount · $accuracy%':'Касайся падающих звёзд, а по цветным следам комет проводи вверх.',textAlign:TextAlign.center),
-        const SizedBox(height:8),Text(finished?'Опыт игрока и питомца начислен.':'Ноты звучат поверх фоновой музыки. Пропуски не останавливают игру.',textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
+    return Scaffold(body:DecoratedBox(decoration:const BoxDecoration(image:DecorationImage(image:AssetImage('assets/backgrounds/star_piano_scene.png'),fit:BoxFit.cover,colorFilter:ColorFilter.mode(Color(0x440a0818),BlendMode.darken))),child:SafeArea(child:Padding(padding:const EdgeInsets.all(10),child:Column(children:[
+      Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),const Expanded(child:Text('ЗВЁЗДНОЕ ПИАНИНО',textAlign:TextAlign.center,style:TextStyle(color:ValleyColors.gold,fontSize:18,fontWeight:FontWeight.bold))),Text(started&&!finished?'✦ $correct':'')]),
+      Expanded(child:!started||finished?Center(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        const Text('♫  ✦',style:TextStyle(color:ValleyColors.gold,fontSize:48)),Text(finished?'Поймано: $correct / ${pianoChart.length} · $accuracy%':'Нажимай ноты, когда они достигают светящейся дуги. Длинную ноту веди по дуге.',textAlign:TextAlign.center),
+        const SizedBox(height:8),Text(finished?'Опыт игрока и питомца начислен.':'Ноты звучат поверх музыки. Пропуски не заканчивают игру.',textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
         const SizedBox(height:10),FilledButton(onPressed:begin,child:Text(finished?'Повторить':'Начать')),
-      ]))) : LayoutBuilder(builder:(context,box){
-        final size=Size(box.maxWidth,box.maxHeight);
-        return ClipRRect(borderRadius:BorderRadius.circular(18),child:Listener(key:const ValueKey('star-piano-field'),behavior:HitTestBehavior.opaque,
-          onPointerDown:(e)=>down(e,size),onPointerMove:(e)=>move(e,size),onPointerUp:up,onPointerCancel:up,
-          child:CustomPaint(painter:_PianoPainter(notes:notes,time:time,heldId:heldId),size:Size.infinite)));
-      })),
-    ]))));
+      ]))):LayoutBuilder(builder:(context,box){final size=Size(box.maxWidth,box.maxHeight);fieldSize=size;return ClipRRect(borderRadius:BorderRadius.circular(18),child:Listener(key:const ValueKey('star-piano-field'),behavior:HitTestBehavior.opaque,onPointerDown:(e)=>down(e,size),onPointerMove:(e)=>move(e,size),onPointerUp:up,onPointerCancel:up,child:CustomPaint(painter:_PianoPainter(time,done,holding),size:Size.infinite)));})),
+    ])))));
   }
 }
 
 class _PianoPainter extends CustomPainter {
-  _PianoPainter({required this.notes,required this.time,required this.heldId});
-  final List<_FallingNote> notes;final double time;final int? heldId;
+  _PianoPainter(this.time,this.done,this.holding);
+  final double time;final Set<int> done;final int? holding;
   @override void paint(Canvas canvas,Size size){
-    canvas.drawRect(Offset.zero&size,Paint()..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff11132f),Color(0xff352350)]).createShader(Offset.zero&size));
-    for(var i=0;i<5;i++){
-      final x=size.width*(i+.5)/5;
-      canvas.drawLine(Offset(x,0),Offset(x,size.height),Paint()..color=const Color(0x188db5ff)..strokeWidth=1);
+    final rect=Offset.zero&size;
+    canvas.drawRect(rect,Paint()..shader=const RadialGradient(center:Alignment(0,-.8),radius:1.5,colors:[Color(0x773a315e),Color(0x660e152c),Color(0xaa231a36)]).createShader(rect));
+    for(var i=0;i<45;i++){final x=((i*73)%997)/997*size.width,y=((i*137)%997)/997*size.height;canvas.drawCircle(Offset(x,y),i%7==0?1.5:.7,Paint()..color=const Color(0x88e8dfff));}
+    final track=Paint()..color=const Color(0x527d99c6)..strokeWidth=1.1;
+    for(var lane=0;lane<5;lane++)canvas.drawLine(pianoPath(size,lane.toDouble(),0),pianoPath(size,lane.toDouble(),1),track);
+    final arc=Path();for(var i=0;i<=80;i++){final point=pianoPath(size,i/20,1);if(i==0){arc.moveTo(point.dx,point.dy);}else{arc.lineTo(point.dx,point.dy);}}
+    canvas.drawPath(arc,Paint()..color=const Color(0x66ffda88)..style=PaintingStyle.stroke..strokeWidth=9..maskFilter=const MaskFilter.blur(BlurStyle.normal,8));
+    canvas.drawPath(arc,Paint()..color=const Color(0xffffe8ad)..style=PaintingStyle.stroke..strokeWidth=3..strokeCap=StrokeCap.round);
+    for(var i=0;i<5;i++){final p=pianoPath(size,i.toDouble(),1);canvas.drawCircle(p,5,Paint()..color=const Color(0xfffff7df));}
+    for(var i=0;i<pianoChart.length;i++){
+      if(done.contains(i))continue;final cue=pianoChart[i];final progress=1-(cue.time-time)/pianoLead;if(progress<0||(progress>1.15 && holding!=i))continue;
+      final lane=cue.lane.toDouble();final color=_StarPianoScreenState.colors[cue.lane];
+      if(cue.isLong){
+        final tailProgress=(1-(cue.time+pianoHold-time)/pianoLead).clamp(0.0,1.0).toDouble();
+        final head=holding==i?pianoPath(size,lane+(cue.endLane!-lane)*((time-cue.time)/pianoHold).clamp(0.0,1.0).toDouble(),1):pianoPath(size,lane,progress);
+        final tail=pianoPath(size,cue.endLane!.toDouble(),tailProgress);
+        canvas.drawLine(tail,head,Paint()..color=color.withValues(alpha:.28)..strokeWidth=27..strokeCap=StrokeCap.round);
+        canvas.drawLine(tail,head,Paint()..color=color.withValues(alpha:.8)..strokeWidth=2);
+        _orb(canvas,tail,color,8);_orb(canvas,head,color,16);
+      }else{_orb(canvas,pianoPath(size,lane,progress),const Color(0xffffc856),15);}
     }
-    for(final n in notes){
-      if(n.done) continue;
-      final pos=Offset(size.width*(n.lane+.5)/5,size.height*((time-n.born)/_StarPianoScreenState.fallTime));
-      final color=_StarPianoScreenState.colors[n.lane];
-      if(n.comet){
-        final tail=Rect.fromLTRB(pos.dx-7,pos.dy-math.min(65.0,size.height*.22),pos.dx+7,pos.dy);
-        canvas.drawRRect(RRect.fromRectAndRadius(tail,const Radius.circular(7)),Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[color.withValues(alpha:.06),color.withValues(alpha:.65)]).createShader(tail));
-      }
-      canvas.drawCircle(pos,19,Paint()..color=color.withValues(alpha:.16)..maskFilter=const MaskFilter.blur(BlurStyle.normal,8));
-      final path=Path();
-      for(var i=0;i<10;i++){
-        final angle=-math.pi/2+i*math.pi/5,r=i.isEven?14.0:6.0;
-        final p=pos+Offset(math.cos(angle)*r,math.sin(angle)*r);
-        if(i==0){path.moveTo(p.dx,p.dy);}else{path.lineTo(p.dx,p.dy);}
-      }
-      path.close();canvas.drawPath(path,Paint()..color=n.id==heldId?Colors.white:color);
-    }
+  }
+  void _orb(Canvas canvas,Offset p,Color color,double r){
+    canvas.drawCircle(p,r+6,Paint()..color=color.withValues(alpha:.22)..maskFilter=const MaskFilter.blur(BlurStyle.normal,8));
+    canvas.drawCircle(p,r+3,Paint()..color=const Color(0xfff6ecda));canvas.drawCircle(p,r+1,Paint()..color=const Color(0xff705782));canvas.drawCircle(p,r-1,Paint()..color=color);
+    final star=Path()..moveTo(p.dx,p.dy-r*.60)..lineTo(p.dx+r*.19,p.dy-r*.19)..lineTo(p.dx+r*.60,p.dy)..lineTo(p.dx+r*.19,p.dy+r*.19)..lineTo(p.dx,p.dy+r*.60)..lineTo(p.dx-r*.19,p.dy+r*.19)..lineTo(p.dx-r*.60,p.dy)..lineTo(p.dx-r*.19,p.dy-r*.19)..close();canvas.drawPath(star,Paint()..color=Colors.white.withValues(alpha:.75));
   }
   @override bool shouldRepaint(covariant _PianoPainter old)=>true;
 }

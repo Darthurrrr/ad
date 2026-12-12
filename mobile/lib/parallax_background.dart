@@ -43,8 +43,8 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
   // Travel is a fraction of the shorter viewport side, so a small window
   // cannot expose the edge and a larger screen still shows visible movement.
   List<(String, double)> get _planes => _scene == 'journey_moonlit'
-    ? const [('far', .009), ('moon', .016), ('middle', .034), ('front', .060)]
-    : const [('far', .012), ('middle', .030), ('front', .055)];
+    ? const [('far', .009), ('moon', .018), ('middle', .037), ('front', .064)]
+    : const [('far', .012), ('middle', .033), ('front', .060)];
 
   @override void initState() { super.initState(); final lifecycle = WidgetsBinding.instance.lifecycleState; _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed; WidgetsBinding.instance.addObserver(this); }
   @override void didChangeDependencies() {
@@ -93,8 +93,8 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
     if (value==null) return;
     _origin ??= value;
     // Initial phone orientation is neutral; smooth noise and limit movement.
-    final target = Offset(((value.dx - _origin!.dx) / 3).clamp(-1.0, 1.0).toDouble(),
-      ((value.dy - _origin!.dy) / 3).clamp(-1.0, 1.0).toDouble());
+    final target = Offset(((value.dx - _origin!.dx) / 2.7).clamp(-1.0, 1.0).toDouble(),
+      ((value.dy - _origin!.dy) / 2.7).clamp(-1.0, 1.0).toDouble());
     final next = Offset.lerp(_tilt, target, .18)!;
     if (!_hasSensor || (next - _tilt).distance > .003) {
       setState(() { _hasSensor = true; _tilt = next; });
