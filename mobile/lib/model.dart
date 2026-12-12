@@ -103,6 +103,8 @@ class SystemMail {
   final String id,title,body;final int gems;
 }
 const systemMail = [
+  SystemMail('layered_valley_update','Обновление: свет и глубина',
+    'Дорогой путешественник! В дневной долине уточнены контуры переднего и среднего планов и восстановлены скрытые участки. При эволюции мягкая аура появляется за питомцем, а искры — перед ним; частицы фона получили разную глубину.\n\nПрими 60 алмазов в подарок!',60),
   SystemMail('pet_reactions_update','Обновление: питомцы и долина',
     'Дорогой путешественник! Мы обновили Лунную долину:\n\n• Питомцы моргают и реагируют на прикосновения: поглаживание сопровождается сердечками, наклоном и лёгким растяжением по направлению жеста; тап вызывает отдельную реакцию. Даффния не моргает.\n• Добавлены звуковые реакции питомцев.\n• Эволюция получила разные звуки для стадий, свечение по редкости и новые подписи форм. В коллекции появились цвета редкости и история новых эволюций.\n• Добавлена музыкальная игра «Звёздное пианино» со звёздами и цветными кометами.\n• Двенадцать фонов разделены на более крупные планы; картинка питомца получает перспективный эффект при наклоне телефона. Общие элементы вкладок приведены к единому стилю.\n• Закрытые острова на Пути стали чёрно-белыми, а баннер призыва заполняет рамку без пустых краёв.\n\nВ качестве компенсации прими 100 алмазов!',100),
   SystemMail('marine_update','Обновление: подводный мир',
@@ -146,12 +148,13 @@ class ValleyState extends ChangeNotifier {
   DateTime? eventDeadlineAt(DateTime now) => nextMoscowBannerChange(now);
   List<String> redeemedPromos=[];
   List<String> readMail=[], deletedMail=[];
-  bool updateMailClaimed=false, reactionsUpdateMailClaimed=false;
-  bool mailRewardClaimed(String id)=>id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : id=='pet_reactions_update' ? reactionsUpdateMailClaimed : true;
+  bool updateMailClaimed=false, reactionsUpdateMailClaimed=false, layeredValleyMailClaimed=false;
+  bool mailRewardClaimed(String id)=>id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : id=='pet_reactions_update' ? reactionsUpdateMailClaimed : id=='layered_valley_update' ? layeredValleyMailClaimed : true;
   void _setMailRewardClaimed(String id) {
     if(id=='welcome') {mailClaimed=true;}
     else if(id=='marine_update') {updateMailClaimed=true;}
     else if(id=='pet_reactions_update') {reactionsUpdateMailClaimed=true;}
+    else if(id=='layered_valley_update') {layeredValleyMailClaimed=true;}
   }
   bool get hasMailReward => systemMail.any((m)=>!deletedMail.contains(m.id) && !mailRewardClaimed(m.id));
   void markMailRead(String id) {
@@ -326,7 +329,7 @@ class ValleyState extends ChangeNotifier {
       eventHatches=((m['eventHatches'] as int?)??0).clamp(0,1000000000).toInt();
       eventBannerUntil=m['eventBannerUntil'] as String? ?? '';
       redeemedPromos=List<String>.from(m['redeemedPromos']??[]);
-      readMail=List<String>.from(m['readMail']??[]);deletedMail=List<String>.from(m['deletedMail']??[]);updateMailClaimed=m['updateMailClaimed'] as bool? ?? false;reactionsUpdateMailClaimed=m['reactionsUpdateMailClaimed'] as bool? ?? false;
+      readMail=List<String>.from(m['readMail']??[]);deletedMail=List<String>.from(m['deletedMail']??[]);updateMailClaimed=m['updateMailClaimed'] as bool? ?? false;reactionsUpdateMailClaimed=m['reactionsUpdateMailClaimed'] as bool? ?? false;layeredValleyMailClaimed=m['layeredValleyMailClaimed'] as bool? ?? false;
       loginStreak=m['loginStreak']??0;lastLoginDay=m['lastLoginDay']??'';boostMultiplier=(m['boostMultiplier'] as num?)?.toDouble()??1;boostExpires=m['boostExpires']??'';
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
       tier=((m['tier'] as int?)??0).clamp(0,4).toInt(); hits=((m['hits'] as int?)??0).clamp(0,eggActions[tier]-1).toInt();
@@ -368,7 +371,7 @@ class ValleyState extends ChangeNotifier {
       'sound':sound,'music':music,'particles':particles,'backgroundMotion':backgroundMotion,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'layeredValleyMailClaimed':layeredValleyMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -377,7 +380,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; backgroundMotion=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false;layeredValleyMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}
