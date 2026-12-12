@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'motion_sensor.dart';
 
-/// A very small visual-only lean. The hit area and petting remain unchanged.
+/// Visual perspective response only; the pet is a flat image, not eye tracking.
+/// The hit area and petting remain unchanged.
 class PetDeviceTilt extends StatefulWidget {
   const PetDeviceTilt({super.key, required this.enabled, required this.child, this.samples});
   final bool enabled;
@@ -16,7 +17,7 @@ class PetDeviceTilt extends StatefulWidget {
 class _PetDeviceTiltState extends State<PetDeviceTilt> with WidgetsBindingObserver {
   StreamSubscription<dynamic>? _subscription;
   Offset? _origin;
-  double _tilt=0;
+  Offset _tilt=Offset.zero;
   bool _foreground=true, _routeCurrent=true, _reduceMotion=false;
 
   @override void initState() {
@@ -44,7 +45,7 @@ class _PetDeviceTiltState extends State<PetDeviceTilt> with WidgetsBindingObserv
   void _sync() {
     final supported=widget.samples!=null || (!kIsWeb && defaultTargetPlatform==TargetPlatform.android);
     if (!widget.enabled || !_foreground || !_routeCurrent || _reduceMotion || !supported) {
-      if (_subscription!=null || _tilt!=0) _stop();
+      if (_subscription!=null || _tilt!=Offset.zero) _stop();
       return;
     }
     if (_subscription!=null) return;
@@ -56,21 +57,31 @@ class _PetDeviceTiltState extends State<PetDeviceTilt> with WidgetsBindingObserv
     final value=MotionSensor.parse(event);
     if (value==null) return;
     _origin ??= value;
-    final target=((value.dx-_origin!.dx)/4).clamp(-1.0,1.0).toDouble();
-    final next=_tilt+(target-_tilt)*.18;
-    if ((next-_tilt).abs()>.002) setState(() { _tilt=next; });
+    final delta=value-_origin!;
+    final target=Offset((delta.dx/4).clamp(-1.0,1.0).toDouble(),
+      (delta.dy/4).clamp(-1.0,1.0).toDouble());
+    final next=Offset.lerp(_tilt,target,.18)!;
+    if ((next-_tilt).distance>.002) setState(() { _tilt=next; });
   }
   void _stop() {
-    _subscription?.cancel();_subscription=null;_origin=null;_tilt=0;
+    _subscription?.cancel();_subscription=null;_origin=null;_tilt=Offset.zero;
   }
   @override void dispose() {
     _stop();WidgetsBinding.instance.removeObserver(this);super.dispose();
   }
-  @override Widget build(BuildContext context)=>Transform.rotate(
-    key:const ValueKey('pet-device-tilt'),
-    alignment:Alignment.bottomCenter,
-    angle:widget.enabled && _foreground && _routeCurrent && !_reduceMotion ? _tilt*.035 : 0,
-    transformHitTests:false,
-    child:widget.child,
-  );
+  @override Widget build(BuildContext context) {
+    final active=widget.enabled && _foreground && _routeCurrent && !_reduceMotion;
+    final tilt=active ? _tilt : Offset.zero;
+    final matrix=Matrix4.identity()
+      ..setEntry(3,2,.0015)
+      ..rotateX(-tilt.dy*.15)
+      ..rotateY(tilt.dx*.18);
+    return Transform(
+      key:const ValueKey('pet-device-tilt'),
+      alignment:Alignment.bottomCenter,
+      transform:matrix,
+      transformHitTests:false,
+      child:widget.child,
+    );
+  }
 }
