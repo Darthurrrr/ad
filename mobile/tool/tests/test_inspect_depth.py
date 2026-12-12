@@ -15,7 +15,7 @@ spec.loader.exec_module(inspector)
 class InspectDepthTest(unittest.TestCase):
     def test_scene_depths_match_widget(self):
         self.assertEqual(inspector.plane_depths('sakura_valley'), [('far', .012), ('middle', .018), ('front', .060)])
-        self.assertEqual(inspector.plane_depths('quest_moon_valley'), [('far', .012), ('middle', .033), ('front', .060)])
+        self.assertEqual(inspector.plane_depths('quest_moon_valley'), [('far', .012), ('middle', .018), ('front', .060)])
         self.assertEqual(inspector.plane_depths('journey_moonlit')[1], ('moon', .018))
 
     def test_tilt_moves_foreground_in_expected_directions(self):

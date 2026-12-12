@@ -9,7 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SPECIAL = {'sunlit_valley', 'underwater', 'sakura_valley'}
+SPECIAL = {'sunlit_valley', 'underwater', 'sakura_valley', 'quest_moon_valley'}
 
 
 def plane_depths(scene):
