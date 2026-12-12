@@ -87,8 +87,8 @@ void main() {
       for (var i=0;i<45;i++) {samples.add(const Offset(1,0));await tester.pump();}
       final moderateMatrix=tester.widget<Transform>(find.byKey(const ValueKey('parallax-front'))).transform;
       final moderate=moderateMatrix.entry(0,3).abs();
-      expect(moderate,greaterThan(size.shortestSide*frontFactor*.30));
-      expect(moderate,lessThan(size.shortestSide*frontFactor*.34));
+      expect(moderate,greaterThan(size.shortestSide*frontFactor*.35));
+      expect(moderate,lessThan(size.shortestSide*frontFactor*.38));
       for (var i=0;i<45;i++) {samples.add(const Offset(3,3));await tester.pump();}
       Offset offset(String layer) {
         final matrix=tester.widget<Transform>(find.byKey(ValueKey('parallax-$layer'))).transform;
