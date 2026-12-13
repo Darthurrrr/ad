@@ -43,6 +43,25 @@ const pets = [
   Pet('moss_wisp', 'Росток', 'Дух мшистого камня', 'rare'),
   Pet('ember_wisp', 'Уголёк', 'Дух тёплого огня', 'rare'),
 ];
+// Fixed calendar dates make birthdays stable across reinstalls and years.
+// The two unavailable pets also have dates for older saves that own them.
+const petBirthdays = <String, (int, int)>{
+  'shadow_cat': (1, 17), 'moss_turtle': (2, 8), 'tide_axolotl': (3, 12),
+  'moon_rabbit': (4, 3), 'rain_deer': (5, 14), 'cloud_fox': (6, 7),
+  'aurora_stag': (7, 21), 'sun_lion': (8, 10), 'dusk_moth': (9, 18),
+  'kitsune': (10, 9), 'stella': (11, 23), 'daffnia': (12, 5),
+  'flamme': (1, 28), 'fosmerin': (2, 19), 'neri': (3, 25),
+  'paf': (4, 20), 'marta': (5, 29), 'noctarrius': (6, 23),
+  'leviathan': (7, 5), 'sakura_stag': (4, 12), 'lunar_stag': (9, 30),
+  'fenrir': (12, 21), 'velvet_cat': (10, 25), 'wood_mouse': (11, 7),
+  'forest_raccoon': (8, 24), 'river_otter': (6, 14), 'water_drop': (3, 5),
+  'tide_wisp': (7, 13), 'moss_wisp': (5, 4), 'ember_wisp': (1, 6),
+};
+String birthdayLabel(String id) {
+  final date=petBirthdays[id];
+  return date==null ? '—' : '${date.$2.toString().padLeft(2,'0')}.${date.$1.toString().padLeft(2,'0')}';
+}
+
 const rarityNames = {'common':'Обычный', 'rare':'Редкий', 'epic':'Эпический', 'legendary':'Легендарный', 'mythic':'Мифический'};
 // Two transitions for the three existing forms, increasing by rarity.
 const evolutionLevels = <String, List<int>>{
@@ -99,8 +118,9 @@ String festivalCountdown(Duration remaining) {
 }
 
 class SystemMail {
-  const SystemMail(this.id,this.title,this.body,this.gems);
-  final String id,title,body;final int gems;
+  const SystemMail(this.id,this.title,this.body,this.gems,{this.deadline,this.sender='команда Лунной долины'});
+  final String id,title,body,sender;final int gems;
+  final DateTime? deadline;
 }
 const systemMail = [
   SystemMail('journey_depth_update','Обновление: Путь',
@@ -126,8 +146,9 @@ class HatchResult {
 }
 
 class ValleyState extends ChangeNotifier {
-  ValleyState(this.prefs);
+  ValleyState(this.prefs, {DateTime Function()? clock}) : _clock=clock ?? DateTime.now { _ensureSystemMailDates(); }
   final SharedPreferences prefs;
+  final DateTime Function() _clock;
   static const key = 'lunar_valley_mobile_v1';
   int coins = 120, gems = 60, eggs = 0, tier = 0, hits = 0;
   int playerLevel = 1, playerXp = 0, gamesPlayed = 0, lastAccuracy = 0, bestReaction = 0, affection = 0;
@@ -155,9 +176,39 @@ class ValleyState extends ChangeNotifier {
   List<String> redeemedPromos=[];
   List<String> readMail=[], deletedMail=[];
   bool updateMailClaimed=false, reactionsUpdateMailClaimed=false, layeredValleyMailClaimed=false, underwaterDepthMailClaimed=false, sunlitRefinementMailClaimed=false, journeyDepthMailClaimed=false;
-  bool mailRewardClaimed(String id)=>id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : id=='pet_reactions_update' ? reactionsUpdateMailClaimed : id=='layered_valley_update' ? layeredValleyMailClaimed : id=='underwater_depth_update' ? underwaterDepthMailClaimed : id=='sunlit_refinement_update' ? sunlitRefinementMailClaimed : id=='journey_depth_update' ? journeyDepthMailClaimed : true;
+  // Each ordinary letter's arrival is fixed on the first launch that knows it.
+  // Keep expired dates as tombstones so a restart never grants a fresh window.
+  Map<String,String> mailReceivedAt={};
+  List<String> birthdayMailClaimed=[];
+  bool _ensureSystemMailDates() {
+    var changed=false;
+    final now=_clock().toUtc().toIso8601String();
+    for(final mail in systemMail) {
+      if(DateTime.tryParse(mailReceivedAt[mail.id] ?? '')==null) {
+        mailReceivedAt[mail.id]=now;changed=true;
+      }
+    }
+    return changed;
+  }
+  DateTime get mailNow => _clock();
+  DateTime mailDeadline(SystemMail mail) => mail.deadline ??
+      DateTime.parse(mailReceivedAt[mail.id]!).add(const Duration(days:3));
+  List<SystemMail> get availableMail {
+    final now=_clock();final local=now.toLocal();
+    final birthdays=<SystemMail>[];
+    for(final pet in pets) {
+      final date=petBirthdays[pet.id];
+      if(!owned.contains(pet.id) || date==null || date.$1!=local.month || date.$2!=local.day) continue;
+      birthdays.add(SystemMail('birthday_${pet.id}_${local.year}', 'День рождения: ${pet.name}',
+        'Сегодня день рождения питомца ${pet.name}! Спасибо, что путешествуешь вместе с нами. Прими праздничный подарок!', 20,
+        sender:pet.name, deadline:DateTime(local.year,local.month,local.day+1)));
+    }
+    return [...birthdays,...systemMail].where((m)=>!deletedMail.contains(m.id) && now.isBefore(mailDeadline(m))).toList();
+  }
+  bool mailRewardClaimed(String id)=>id.startsWith('birthday_') ? birthdayMailClaimed.contains(id) : id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : id=='pet_reactions_update' ? reactionsUpdateMailClaimed : id=='layered_valley_update' ? layeredValleyMailClaimed : id=='underwater_depth_update' ? underwaterDepthMailClaimed : id=='sunlit_refinement_update' ? sunlitRefinementMailClaimed : id=='journey_depth_update' ? journeyDepthMailClaimed : true;
   void _setMailRewardClaimed(String id) {
-    if(id=='welcome') {mailClaimed=true;}
+    if(id.startsWith('birthday_')) {birthdayMailClaimed.add(id);}
+    else if(id=='welcome') {mailClaimed=true;}
     else if(id=='marine_update') {updateMailClaimed=true;}
     else if(id=='pet_reactions_update') {reactionsUpdateMailClaimed=true;}
     else if(id=='layered_valley_update') {layeredValleyMailClaimed=true;}
@@ -165,21 +216,22 @@ class ValleyState extends ChangeNotifier {
     else if(id=='sunlit_refinement_update') {sunlitRefinementMailClaimed=true;}
     else if(id=='journey_depth_update') {journeyDepthMailClaimed=true;}
   }
-  bool get hasMailReward => systemMail.any((m)=>!deletedMail.contains(m.id) && !mailRewardClaimed(m.id));
+  bool get hasMailReward => availableMail.any((m)=>!mailRewardClaimed(m.id));
   void markMailRead(String id) {
-    if(!systemMail.any((m)=>m.id==id) || deletedMail.contains(id) || readMail.contains(id)) return;
+    if(!availableMail.any((m)=>m.id==id) || readMail.contains(id)) return;
     readMail.add(id);update();
   }
   bool claimMail(String id) {
-    if(!systemMail.any((m)=>m.id==id) || deletedMail.contains(id) || mailRewardClaimed(id)) return false;
-    final mail=systemMail.firstWhere((m)=>m.id==id);
+    final matches=availableMail.where((m)=>m.id==id);
+    if(matches.isEmpty || mailRewardClaimed(id)) return false;
+    final mail=matches.first;
     _setMailRewardClaimed(id);
     gems+=mail.gems;if(!readMail.contains(id)) readMail.add(id);update();return true;
   }
   void claimAllMail() {
     var changed=false;
-    for(final m in systemMail) {
-      if(deletedMail.contains(m.id) || mailRewardClaimed(m.id)) continue;
+    for(final m in availableMail) {
+      if(mailRewardClaimed(m.id)) continue;
       _setMailRewardClaimed(m.id);
       gems+=m.gems;if(!readMail.contains(m.id)) readMail.add(m.id);changed=true;
     }
@@ -187,8 +239,8 @@ class ValleyState extends ChangeNotifier {
   }
   void deleteReadMail() {
     var changed=false;
-    for(final m in systemMail) {
-      if(readMail.contains(m.id) && mailRewardClaimed(m.id) && !deletedMail.contains(m.id)) {deletedMail.add(m.id);changed=true;}
+    for(final m in availableMail) {
+      if(readMail.contains(m.id) && mailRewardClaimed(m.id)) {deletedMail.add(m.id);changed=true;}
     }
     if(changed) update();
   }
@@ -320,7 +372,7 @@ class ValleyState extends ChangeNotifier {
   void load() {
     try {
       final raw = prefs.getString(key);
-      if (raw == null) return;
+      if (raw == null) { update(); return; }
       final m = jsonDecode(raw) as Map<String, dynamic>;
       // Existing saves predate registration and keep their profile unchanged.
       profileRegistered=m['profileRegistered']??true;
@@ -338,6 +390,12 @@ class ValleyState extends ChangeNotifier {
       eventHatches=((m['eventHatches'] as int?)??0).clamp(0,1000000000).toInt();
       eventBannerUntil=m['eventBannerUntil'] as String? ?? '';
       redeemedPromos=List<String>.from(m['redeemedPromos']??[]);
+      final storedMailDates=m['mailReceivedAt'];
+      mailReceivedAt = storedMailDates is Map
+          ? {for(final entry in storedMailDates.entries) if(entry.key is String && entry.value is String) entry.key as String:entry.value as String}
+          : {};
+      birthdayMailClaimed = m['birthdayMailClaimed'] is List
+          ? (m['birthdayMailClaimed'] as List).whereType<String>().toList() : [];
       readMail=List<String>.from(m['readMail']??[]);deletedMail=List<String>.from(m['deletedMail']??[]);updateMailClaimed=m['updateMailClaimed'] as bool? ?? false;reactionsUpdateMailClaimed=m['reactionsUpdateMailClaimed'] as bool? ?? false;layeredValleyMailClaimed=m['layeredValleyMailClaimed'] as bool? ?? false;underwaterDepthMailClaimed=m['underwaterDepthMailClaimed'] as bool? ?? false;sunlitRefinementMailClaimed=m['sunlitRefinementMailClaimed'] as bool? ?? false;journeyDepthMailClaimed=m['journeyDepthMailClaimed'] as bool? ?? false;
       loginStreak=m['loginStreak']??0;lastLoginDay=m['lastLoginDay']??'';boostMultiplier=(m['boostMultiplier'] as num?)?.toDouble()??1;boostExpires=m['boostExpires']??'';
       coins=m['coins']??coins; gems=m['gems']??gems; eggs=m['eggs']??eggs;
@@ -368,19 +426,21 @@ class ValleyState extends ChangeNotifier {
         if(held+placed>0) { if(id=='lantern') {coins+=(held+placed)*180;} else {gems+=(held+placed)*30;} decorationRefund=true; }
       }
       claimedQuests=List<String>.from(m['claimedQuests']??[]); history=List<dynamic>.from(m['history']??[]); festivalClaimed=m['festivalClaimed']??'';
-      if(oldOwned.any(removedPetCompensation.containsKey) || decorationRefund || !m.containsKey('journeyRewardBaseline')) update();
+      final newMailDates=_ensureSystemMailDates();
+      if(oldOwned.any(removedPetCompensation.containsKey) || decorationRefund || !m.containsKey('journeyRewardBaseline') || newMailDates) update();
     } catch (_) { // A corrupt local save should not prevent the app from opening.
       prefs.remove(key);
     }
   }
   void update() {
+    _ensureSystemMailDates();
     prefs.setString(key, jsonEncode({'coins':coins,'gems':gems,'eggs':eggs,'tier':tier,'hits':hits,
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
       'sound':sound,'music':music,'particles':particles,'backgroundMotion':backgroundMotion,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'layeredValleyMailClaimed':layeredValleyMailClaimed,'underwaterDepthMailClaimed':underwaterDepthMailClaimed,'sunlitRefinementMailClaimed':sunlitRefinementMailClaimed,'journeyDepthMailClaimed':journeyDepthMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'mailReceivedAt':mailReceivedAt,'birthdayMailClaimed':birthdayMailClaimed,'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'layeredValleyMailClaimed':layeredValleyMailClaimed,'underwaterDepthMailClaimed':underwaterDepthMailClaimed,'sunlitRefinementMailClaimed':sunlitRefinementMailClaimed,'journeyDepthMailClaimed':journeyDepthMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -389,7 +449,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; backgroundMotion=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false;layeredValleyMailClaimed=false;underwaterDepthMailClaimed=false;sunlitRefinementMailClaimed=false;journeyDepthMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    mailReceivedAt={};birthdayMailClaimed=[];redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false;layeredValleyMailClaimed=false;underwaterDepthMailClaimed=false;sunlitRefinementMailClaimed=false;journeyDepthMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}

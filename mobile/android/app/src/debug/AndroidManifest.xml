@@ -1,0 +1,16 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Flutter debug service needs network access. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application>
+        <!-- Flutter chooses a launcher component from the built APK. The
+             streak icon receiver may disable Launcher0 after installation,
+             so debug runs need an activity that is never switched off. This
+             additional launcher entry exists only in debug builds. -->
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
