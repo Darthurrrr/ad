@@ -25,6 +25,13 @@ class AndroidDebugManifestTest(unittest.TestCase):
             for f in filters
         ))
 
+    def test_visible_app_labels_are_consistent_for_all_launcher_icons(self):
+        root = ET.parse(ROOT / 'android/app/src/main/AndroidManifest.xml').getroot()
+        application = root.find('application')
+        self.assertEqual(application.get(ANDROID + 'label'), 'Детектор внимания')
+        for alias in application.findall('activity-alias'):
+            self.assertEqual(alias.get(ANDROID + 'label'), 'Детектор внимания')
+
     def test_normal_build_retains_alias_based_launcher(self):
         root = ET.parse(ROOT / 'android/app/src/main/AndroidManifest.xml').getroot()
         activity = root.find("./application/activity[@" + ANDROID + "name='.MainActivity']")

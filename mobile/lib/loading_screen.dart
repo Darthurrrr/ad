@@ -52,7 +52,7 @@ class _LoadingScreenState extends State<LoadingScreen> {
     const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x55170b2c),Colors.transparent,Color(0xbb160c2a)]))),
     if(widget.particles) ...[const SparkleField(count:11),const SparkleField(count:10,night:true)],
     SafeArea(child:Center(child:SingleChildScrollView(child:Padding(padding:const EdgeInsets.symmetric(horizontal:24,vertical:12),child:Column(mainAxisSize:MainAxisSize.min,children:[
-      const Text('Лунная долина',textAlign:TextAlign.center,style:TextStyle(fontSize:34,fontWeight:FontWeight.w800,color:Color(0xfffff1d1),shadows:[Shadow(color:Color(0xff29143f),blurRadius:12,offset:Offset(0,3))])),
+      const Text('Детектор внимания',textAlign:TextAlign.center,style:TextStyle(fontSize:34,fontWeight:FontWeight.w800,color:Color(0xfffff1d1),shadows:[Shadow(color:Color(0xff29143f),blurRadius:12,offset:Offset(0,3))])),
       const SizedBox(height:10),const Text('Пробуждаем волшебный мир...',textAlign:TextAlign.center,style:TextStyle(color:Colors.white,shadows:[Shadow(color:Colors.black,blurRadius:8)])),
       const SizedBox(height:14),SizedBox(width:180,child:ClipRRect(borderRadius:BorderRadius.circular(8),child:const LinearProgressIndicator(minHeight:5,color:Color(0xffffda8c),backgroundColor:Color(0x99331b4d)))),
     ]))))),
