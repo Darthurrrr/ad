@@ -28,7 +28,7 @@ $mime = @{
 }
 
 Write-Host ''
-Write-Host 'ATTENTION DETECTOR - PRE-RELEASE 0.9.8' -ForegroundColor Magenta
+Write-Host 'DETECTOR VNIMANIYA - WEB' -ForegroundColor Magenta
 Write-Host "Local address: $prefix" -ForegroundColor Green
 Write-Host 'No internet connection is required. Press Ctrl+C to stop.' -ForegroundColor Yellow
 Start-Process $prefix

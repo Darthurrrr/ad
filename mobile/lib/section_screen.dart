@@ -9,12 +9,12 @@ class SectionScreen extends StatelessWidget {
   final String title;
   final Widget child;
   final void Function(String) onSwitch;
-  static const groups=[['Задания','Достижения','Аналитика'],['Календарь','Почта','Настройки']];
+  static const groups=[['Задания','Достижения','Рейтинг'],['Календарь','Почта','Настройки']];
 
   @override Widget build(BuildContext context){
-    final group=groups.firstWhere((g)=>g.contains(title));
+    final group=title=='Аналитика'?groups.last:groups.firstWhere((g)=>g.contains(title));
     final questGroup=groups.first.contains(title);
-    final art={'Задания':'training_art','Достижения':'collection_art','Аналитика':'training_art','Календарь':'festival_scene','Почта':'inventory_art','Настройки':'inventory_art'}[title]!;
+    final art={'Задания':'training_art','Достижения':'collection_art','Рейтинг':'training_art','Аналитика':'training_art','Календарь':'festival_scene','Почта':'inventory_art','Настройки':'inventory_art'}[title]!;
     return Scaffold(body:Stack(fit:StackFit.expand,children:[
       ParallaxBackground(asset:questGroup?'assets/backgrounds/quest_moon_valley.png':'assets/backgrounds/$art.jpg',enabled:backgroundMotion),
       ColoredBox(color:questGroup?const Color(0x66200e3b):const Color(0xc019102c)),
@@ -28,7 +28,7 @@ class SectionScreen extends StatelessWidget {
           final side=math.min(165.0,math.max(112.0,box.maxWidth*.19));
           return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             SizedBox(width:side,child:Column(children:[
-              for(final entry in group) _sectionTab(entry,entry==title),
+              for(final entry in group) _sectionTab(entry,entry==title || (title=='Аналитика' && entry=='Настройки')),
               if(questGroup) Expanded(child:Align(alignment:Alignment.bottomCenter,child:IgnorePointer(child:Image.asset(
                 'assets/pets/shadow_cat_form1.png',key:const ValueKey('quest-mascot'),fit:BoxFit.contain)))),
             ])),
@@ -52,7 +52,7 @@ class SectionScreen extends StatelessWidget {
   }
 
   Widget _sectionTab(String entry,bool selected){
-    final icon=switch(entry){'Задания'=>Icons.fact_check,'Достижения'=>Icons.emoji_events,'Аналитика'=>Icons.bar_chart,'Календарь'=>Icons.calendar_month,'Почта'=>Icons.mail,_=>Icons.settings};
+    final icon=switch(entry){'Задания'=>Icons.fact_check,'Достижения'=>Icons.emoji_events,'Рейтинг'=>Icons.leaderboard,'Календарь'=>Icons.calendar_month,'Почта'=>Icons.mail,_=>Icons.settings};
     return Padding(padding:const EdgeInsets.only(bottom:6),child:Material(color:Colors.transparent,child:InkWell(
       key:ValueKey('section-tab-$entry'),borderRadius:BorderRadius.circular(14),onTap:selected?null:()=>onSwitch(entry),
       child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(
