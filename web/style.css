@@ -100,3 +100,12 @@
 @keyframes eggAuraBreath{0%,100%{transform:scale(.92);opacity:.42}50%{transform:scale(1.09);opacity:.72}}
 @keyframes eggRing{from{transform:rotate(0) scale(.96)}to{transform:rotate(360deg) scale(1.04)}}
 @media(max-width:760px){.egg-main-image{width:min(72vw,65vh);height:min(72vw,65vh)}}
+
+/* The old analytics artwork contains baked-in text; the new control has a real label. */
+.side-rating{left:18px;top:562px;width:282px;height:83px;display:flex;align-items:center;justify-content:center;gap:12px;border:2px solid #e0bd78;border-radius:20px;background:linear-gradient(135deg,#654493,#271444);box-shadow:0 5px 0 #160923,0 9px 18px #0008;color:#fff1ce;font-weight:900;font-size:22px;text-shadow:0 2px 5px #10051d}
+.ranking-player{border-color:#f6d48b;background:#a66de733}.rating-score{font-weight:900;color:#ffe3a3}.nova-chat{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px}.nova-chat>img{width:100%;align-self:end;max-height:250px;object-fit:contain}.nova-log{height:min(300px,38vh);min-height:120px;overflow:auto;border:1px solid #ffffff30;border-radius:14px;padding:10px;background:#150b29a8}.nova-message{margin:0 0 8px;padding:9px 12px;background:#634184;border-radius:12px;overflow-wrap:anywhere}.nova-message.player{margin-left:18%;background:#725096}.nova-message b{display:block;color:#ffe0a0;font-size:11px}.nova-message p{margin:3px 0;font-size:13px}.nova-topics{display:flex;gap:7px;overflow:auto;padding:10px 0 5px}.nova-topics .btn{white-space:nowrap}.mail-countdown{color:#ffe0a0;font-size:12px}.mail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}@media(max-width:600px){.nova-chat{grid-template-columns:70px minmax(0,1fr)}.row-card{gap:8px}.modal-body{padding:14px}}
+
+.festival-live{left:120px;right:12px;bottom:14px;background:#211034ed;padding:3px 5px;border-radius:6px;text-align:center;font-size:12px}
+/* The first tap anywhere unlocks audio; the reminder must not block controls. */
+.audio-unlock.show{pointer-events:none}
+@media(max-height:500px){.audio-unlock.show{padding:4px 8px;font-size:9px;bottom:4px;right:5px}}
