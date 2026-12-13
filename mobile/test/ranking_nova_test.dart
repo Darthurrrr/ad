@@ -64,7 +64,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nova-topic-progress')));await tester.pump();
     expect(find.textContaining('ещё не завершил'),findsOneWidget);
     final rankingTopic=find.byKey(const ValueKey('nova-topic-ranking'));
-    await tester.ensureVisible(rankingTopic);await tester.pump();await tester.tap(rankingTopic);await tester.pump();
+    await tester.ensureVisible(rankingTopic);await tester.pump();await tester.tap(rankingTopic);await tester.pump();await tester.pump();
     expect(find.textContaining('соперники — боты'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
