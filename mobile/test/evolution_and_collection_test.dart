@@ -27,6 +27,8 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:CollectionView(state:s,onChoose:(_){})))));
     expect(find.byType(ColorFiltered),findsWidgets);
+    expect(find.textContaining('День рождения'),findsNothing);
+    expect(find.textContaining('17.01'),findsNothing);
     await tester.tap(find.text('Получены'));await tester.pump();
     expect(find.text('Сумрак'),findsOneWidget);expect(find.text('Кицунэ'),findsNothing);
     await tester.tap(find.text('Не получены'));await tester.pump();

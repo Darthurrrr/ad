@@ -271,3 +271,16 @@ test('closing and reopening an egg ritual cancels stale animations',async()=>{
   assert.equal((await data(page)).totalSummons,1);
   await t.done();
 });
+
+
+test('collection hides birthdays and Nova does not refer to dates there',async()=>{
+  const t=await start();const {page}=t;
+  await page.locator('[data-page="collection"]').click();
+  assert.doesNotMatch(await page.locator('#modalBody').innerText(),/День рождения|17\.01/);
+  await closeModal(page);
+  await page.locator('[data-page="settings"]').click();
+  await page.locator('[data-open="nova"]').click();
+  await page.locator('[data-nova="pets"]').click();
+  assert.doesNotMatch(await page.locator('#novaLog').innerText(),/День рождения/);
+  await t.done();
+});

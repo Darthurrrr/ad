@@ -37,6 +37,7 @@ void main() {
     state.journeyCompleted=3;
     expect(novaAnswer('journey',state),contains('узлов: 3'));
     expect(novaAnswer('pets',state),contains(state.pet.name));
+    expect(novaAnswer('pets',state),isNot(contains('день рождения')));
   });
 
   testWidgets('side rating and settings analytics and Nova remain reachable', (tester) async {
