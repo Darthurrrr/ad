@@ -70,24 +70,35 @@ test('home, ranking, settings, analytics and Nova use safe real progress',async(
   await t.done();
 });
 
-test('mail migration, claim once, restart and ordinary expiry',async()=>{
-  const t=await start({gems:60,claimedMail:['gift']});const {page}=t;
-  const initial=await data(page);
-  assert.ok(Number.isFinite(initial.mailReceivedAt.gift));
+test('old update mail expires without revoking claims; welcome remains independent',async()=>{
+  const t=await start({gems:120,claimedMail:['web_update_2026'],mailReceivedAt:{web_update_2026:9999999999999}});const {page}=t;
   await page.locator('[data-page="mail"]').click();
-  assert.equal(await page.locator('[data-mail="gift"]').isDisabled(),true);
-  await page.locator('[data-action="claim-all-mail"]').click();
-  assert.equal((await data(page)).gems,120);
-  assert.equal(await page.locator('[data-action="claim-all-mail"]').isDisabled(),true);
+  assert.equal(await page.locator('[data-mail="web_update_2026"]').count(),0);
+  await page.locator('[data-mail="gift"]').click();
+  assert.equal((await data(page)).gems,130);
   await page.evaluate(()=>{claimMail('web_update_2026');claimMail('gift');});
-  assert.equal((await data(page)).gems,120);
+  assert.equal((await data(page)).gems,130);
   await page.reload();await page.locator('#loadingScreen').waitFor({state:'detached'});
-  assert.equal((await data(page)).mailReceivedAt.gift,initial.mailReceivedAt.gift);
   await page.evaluate(()=>{window.__testNow+=3*24*60*60*1000;});
   await page.locator('[data-page="mail"]').click();
   assert.match(await page.locator('#modalBody').innerText(),/Писем нет/);
-  await page.evaluate(()=>claimMail('gift'));
-  assert.equal((await data(page)).gems,120);
+  assert.equal((await data(page)).gems,130);
+  await t.done();
+});
+
+test('update letters use a fixed three-day calendar window',async()=>{
+  const t=await start({gems:60,claimedMail:['gift']},{time:'2027-12-30T23:59:00'});const {page}=t;
+  await page.evaluate(()=>SYSTEM_MAIL.push({id:'test_update',kind:'update',releaseDate:[2027,12,31],title:'Тест',body:'Тест',gems:20}));
+  assert.equal(await page.evaluate(()=>currentMail().some(m=>m.id==='test_update')),false);
+  await page.evaluate(()=>{window.__testNow=new Date(2027,11,31).getTime();});
+  await page.locator('[data-page="mail"]').click();
+  await page.locator('[data-mail="test_update"]').click();
+  assert.equal((await data(page)).gems,80);
+  await page.evaluate(()=>{window.__testNow=new Date(2028,0,2,23,59).getTime();openPage('mail');});
+  assert.equal(await page.locator('[data-mail="test_update"]').isDisabled(),true);
+  await page.evaluate(()=>{window.__testNow=new Date(2028,0,3).getTime();openPage('mail');claimMail('test_update');});
+  assert.equal(await page.locator('[data-mail="test_update"]').count(),0);
+  assert.equal((await data(page)).gems,80);
   await t.done();
 });
 

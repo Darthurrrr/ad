@@ -36,7 +36,7 @@ const GAME_META = [
 const BIRTHDAYS={shadow_cat:[1,17],moss_turtle:[2,8],tide_axolotl:[3,12],cloud_fox:[6,7],starlight_cat:[11,15],aurora_stag:[7,21],sun_lion:[8,10],dusk_moth:[9,18],kitsune:[10,9],fenrir:[12,21]};
 const BOT_SCORES=[['Лунный след',600],['Искорка',440],['Северный ветер',310],['Звёздочка',200],['Лисёнок',120],['Туман',60],['Капелька',20]];
 const SYSTEM_MAIL=[
- {id:'web_update_2026',title:'Обновление веб-версии',body:'Рейтинг с ботами, разговор с Новой и письма со сроком действия теперь доступны в браузере. Прими 60 алмазов!',gems:60},
+ {id:'web_update_2026',kind:'expiredUpdate',title:'Обновление веб-версии',body:'Рейтинг с ботами, разговор с Новой и письма со сроком действия теперь доступны в браузере. Прими 60 алмазов!',gems:60},
  {id:'gift',title:'Подарок долины',body:'Спасибо, что путешествуешь по долине! Прими небольшой подарок.',gems:10},
 ];
 const MAIL_LIFETIME=3*24*60*60*1000;
@@ -56,7 +56,7 @@ S.claimedQuests=Array.isArray(S.claimedQuests)?S.claimedQuests:[];
 S.history=Array.isArray(S.history)?S.history:[];
 S.mailReceivedAt=S.mailReceivedAt && typeof S.mailReceivedAt==='object' && !Array.isArray(S.mailReceivedAt)?S.mailReceivedAt:{};
 S.playerName=typeof S.playerName==='string'?S.playerName.slice(0,18):'Артур';
-for(const mail of SYSTEM_MAIL) if(!Number.isFinite(S.mailReceivedAt[mail.id])) S.mailReceivedAt[mail.id]=Date.now();
+for(const mail of SYSTEM_MAIL) if(!mail.kind && !Number.isFinite(S.mailReceivedAt[mail.id])) S.mailReceivedAt[mail.id]=Date.now();
 function save(){localStorage.setItem(STORE_KEY,JSON.stringify(S));}
 function localDay(now=new Date()){return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
 function refreshDailyClaim(){const today=localDay();if(!S.dailyClaimDay && S.dailyClaimed){S.dailyClaimDay=today;save();}else if(S.dailyClaimDay && S.dailyClaimDay!==today){S.dailyClaimed=false;S.dailyClaimDay='';save();}}
@@ -196,16 +196,30 @@ function questsPage(){const tasks=[['games','Заверши 3 тренировк
 function achievementsPage(){const arr=[['Первый шаг',S.gamesPlayed>=1,'Заверши первое испытание'],['Следопыт',S.gamesPlayed>=10,'Заверши 10 тренировок'],['Точный ответ',S.lastAccuracy>=90,'Достигни точности 90%'],['Собиратель',S.ownedPets.length>=5,'Открой 5 разных духов'],['Мифический след',S.ownedPets.some(id=>['kitsune','fenrir'].includes(id)),'Найди Кицунэ или Фенрира']];openModal('Достижения',`<div class="cards-grid">${arr.map(([name,done,desc])=>`<div class="feature-card"><span class="fc-icon">${done?'🏆':'🔒'}</span><h3>${name}</h3><p>${desc}</p><small>${done?'Получено':'Ещё впереди'}</small></div>`).join('')}</div>`,'НАГРАДЫ');}
 function analyticsPage(){const avg=S.history.length?Math.round(S.history.reduce((a,b)=>a+b.accuracy,0)/S.history.length):0;const recent=S.history.slice(0,8);openModal('Аналитика тренировок',`<div class="metric-grid"><div class="metric"><b>${S.gamesPlayed}</b><small>Игр завершено</small></div><div class="metric"><b>${S.history.length?avg+'%':'—'}</b><small>Средняя точность</small></div><div class="metric"><b>${S.bestReaction||'—'}${S.bestReaction?' мс':''}</b><small>Лучшая реакция</small></div></div><h3 style="color:#ffe0a0">Последние результаты</h3>${recent.length?recent.map(h=>`<div class="row-card"><div class="grow"><b>${escapeHTML(h.title)}</b><p>${new Date(h.time).toLocaleString('ru-RU')} · ${h.errors} ошибок</p></div><b>${h.accuracy}%</b><small>${h.avg?`${h.avg} мс`:''}</small></div>`).join(''):'<p class="muted">История появится после первой тренировки. Здесь будут точность, ошибки, скорость ответа и динамика.</p>'}`,'СТАТИСТИКА');}
 function settingsPage(){openModal('Настройки',`<div class="settings-row"><div><b>Музыка долины</b><p class="tiny">Тихая фоновая атмосфера и ветер</p></div><button class="switch ${S.musicOn?'on':''}" data-setting="musicOn"></button></div><div class="settings-row"><div><b>Звуковые эффекты</b><p class="tiny">Касания, правильные ответы, призыв и награды</p></div><button class="switch ${S.soundOn?'on':''}" data-setting="soundOn"></button></div><div class="settings-row"><div><b>Частицы и лепестки</b><p class="tiny">Лёгкие эффекты на главной сцене</p></div><button class="switch ${S.particlesOn?'on':''}" data-setting="particlesOn"></button></div><div class="settings-row"><div><b>Локальное сохранение</b><p class="tiny">Прогресс хранится на этом устройстве</p></div><span class="pill-label">Активно</span></div><div class="settings-row"><div><b>Аналитика</b><p class="tiny">Результаты и история тренировок</p></div><button class="btn secondary" data-open="analytics">Открыть</button></div><div class="settings-row"><div><b>Диалог с Новой</b><p class="tiny">О сюжете, игре и рейтинге</p></div><button class="btn secondary" data-open="nova">Поговорить</button></div><button class="btn danger" style="margin-top:17px" data-action="reset">Сбросить локальный прогресс</button>`,'ПАРАМЕТРЫ');}
+// Dated update letters use local calendar midnights, including DST changes.
+// Add new ones as {kind:'update', releaseDate:[year,month,day], ...}.
+function updateWindow(mail){
+ const d=mail.releaseDate;
+ if(mail.kind!=='update'||!Array.isArray(d)||d.length!==3||!d.every(Number.isInteger))return null;
+ const start=new Date(d[0],d[1]-1,d[2]);
+ if(start.getFullYear()!==d[0]||start.getMonth()!==d[1]-1||start.getDate()!==d[2])return null;
+ return {start:start.getTime(),deadline:new Date(d[0],d[1]-1,d[2]+3).getTime()};
+}
 function currentMail(now=new Date()){
  const t=now.getTime(),day=now.getDate(),month=now.getMonth()+1,year=now.getFullYear();
  const birthdays=PETS.filter(p=>S.ownedPets.includes(p.id)&&BIRTHDAYS[p.id]?.[0]===month&&BIRTHDAYS[p.id]?.[1]===day).map(p=>({
    id:`birthday_${p.id}_${year}`,title:`День рождения: ${p.name}`,body:`Сегодня день рождения питомца ${p.name}! Спасибо, что путешествуешь вместе с нами. Прими праздничный подарок!`,gems:20,sender:p.name,deadline:new Date(year,now.getMonth(),day+1).getTime()
  }));
- return [...birthdays,...SYSTEM_MAIL.map(m=>({...m,sender:'команда долины',deadline:S.mailReceivedAt[m.id]+MAIL_LIFETIME}))].filter(m=>t<m.deadline);
+ const messages=SYSTEM_MAIL.flatMap(m=>{
+   if(m.kind==='expiredUpdate')return [];
+   if(m.kind){const window=updateWindow(m);return window && t>=window.start && t<window.deadline?[{...m,sender:'команда долины',deadline:window.deadline}]:[];}
+   return [{...m,sender:'команда долины',deadline:S.mailReceivedAt[m.id]+MAIL_LIFETIME}];
+ });
+ return [...birthdays,...messages].filter(m=>t<m.deadline);
 }
 function mailPage(){
  const mails=currentMail();
- openModal('Почта',`<p class="muted">Обычные письма доступны 3 дня после получения, поздравления — до полуночи по времени устройства. Неполученные награды сгорают.</p><div class="mail-actions"><button class="btn secondary" data-action="claim-all-mail" ${mails.some(m=>!S.claimedMail.includes(m.id))?'':'disabled'}>Получить всё</button></div>${mails.length?mails.map(m=>`<div class="row-card"><div class="fc-icon">${m.id.startsWith('birthday_')?'🎂':'💌'}</div><div class="grow"><h3>${escapeHTML(m.title)}</h3><p>От: ${escapeHTML(m.sender)} · ${escapeHTML(m.body)}</p><span class="mail-countdown">Осталось: ${formatCountdown(m.deadline-Date.now())}</span></div><button class="btn" data-mail="${escapeHTML(m.id)}" ${S.claimedMail.includes(m.id)?'disabled':''}>${S.claimedMail.includes(m.id)?'Получено':`Забрать +${m.gems} ♦`}</button></div>`).join(''):'<p class="muted">Писем нет.</p>'}`,'СООБЩЕНИЯ');
+ openModal('Почта',`<p class="muted">Письма об обновлениях действуют 3 календарных дня с даты обновления; приветственный подарок — 72 часа после первого входа. Поздравления доступны до полуночи по времени устройства. Неполученные награды сгорают.</p><div class="mail-actions"><button class="btn secondary" data-action="claim-all-mail" ${mails.some(m=>!S.claimedMail.includes(m.id))?'':'disabled'}>Получить всё</button></div>${mails.length?mails.map(m=>`<div class="row-card"><div class="fc-icon">${m.id.startsWith('birthday_')?'🎂':'💌'}</div><div class="grow"><h3>${escapeHTML(m.title)}</h3><p>От: ${escapeHTML(m.sender)} · ${escapeHTML(m.body)}</p><span class="mail-countdown">Осталось: ${formatCountdown(m.deadline-Date.now())}</span></div><button class="btn" data-mail="${escapeHTML(m.id)}" ${S.claimedMail.includes(m.id)?'disabled':''}>${S.claimedMail.includes(m.id)?'Получено':`Забрать +${m.gems} ♦`}</button></div>`).join(''):'<p class="muted">Писем нет.</p>'}`,'СООБЩЕНИЯ');
 }
 function claimMail(id){
  const mail=currentMail().find(m=>m.id===id);

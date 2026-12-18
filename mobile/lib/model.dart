@@ -118,22 +118,37 @@ String festivalCountdown(Duration remaining) {
 }
 
 class SystemMail {
-  const SystemMail(this.id,this.title,this.body,this.gems,{this.deadline,this.sender='команда Лунной долины'});
+  const SystemMail(this.id,this.title,this.body,this.gems,{this.deadline,this.sender='команда Лунной долины'}) : releaseDate=null, expiredUpdate=false;
+  // New update letters require a release calendar date (year, month, day).
+  const SystemMail.update(this.id,this.title,this.body,this.gems,{required (int, int, int) releaseDate,this.sender='команда Лунной долины'}) : releaseDate=releaseDate, deadline=null, expiredUpdate=false;
+  const SystemMail.expiredUpdate(this.id,this.title,this.body,this.gems,{this.sender='команда Лунной долины'}) : deadline=null, releaseDate=null, expiredUpdate=true;
   final String id,title,body,sender;final int gems;
   final DateTime? deadline;
+  final (int, int, int)? releaseDate;
+  final bool expiredUpdate;
+  bool get isUpdate => releaseDate!=null || expiredUpdate;
+  bool get hasValidReleaseDate {
+    final date=releaseDate;
+    if(date==null || date.$1<1 || date.$1>9999) return false;
+    final start=DateTime(date.$1,date.$2,date.$3);
+    return start.year==date.$1 && start.month==date.$2 && start.day==date.$3;
+  }
+  DateTime get releaseStart { final date=releaseDate!; return DateTime(date.$1,date.$2,date.$3); }
+  // Construct the next local midnight by calendar fields, not 72 hours (DST).
+  DateTime get updateDeadline { final date=releaseDate!; return DateTime(date.$1,date.$2,date.$3+3); }
 }
 const systemMail = [
-  SystemMail('journey_depth_update','Обновление: Путь',
+  SystemMail.expiredUpdate('journey_depth_update','Обновление: Путь',
     'Дорогой путешественник! У сцены Пути уточнены контуры цветов, арок и островов, а закрытые участки облаков восстановлены приблизительно. Луна осталась частью дальнего плана. Исправлены области касания яйца и кнопок на главном экране при загрузке изображений, а также остановка таймера экрана загрузки.\n\nПрими 60 алмазов в подарок!',60),
-  SystemMail('sunlit_refinement_update','Обновление: дневная долина',
+  SystemMail.expiredUpdate('sunlit_refinement_update','Обновление: дневная долина',
     'Дорогой путешественник! Мы уточнили контуры дерева, фонариков, домика и замка в дневной долине, а скрытое за ними небо и пейзаж восстановили приблизительно.\n\nПрими 60 алмазов в подарок!',60),
-  SystemMail('underwater_depth_update','Обновление: глубины долины',
+  SystemMail.expiredUpdate('underwater_depth_update','Обновление: глубины долины',
     'Дорогой путешественник! У подводной сцены уточнены контуры кораллов и арок, в долине сакуры — деревьев и ворот, в лунной долине — скал, замка и кристаллов, а в магазине — дерева и прилавка с фонариками. Скрытые участки восстановлены приблизительно, чтобы фоны глубже реагировали на наклон.\n\nПрими 60 алмазов в подарок!',60),
-  SystemMail('layered_valley_update','Обновление: свет и глубина',
+  SystemMail.expiredUpdate('layered_valley_update','Обновление: свет и глубина',
     'Дорогой путешественник! В дневной долине уточнены контуры переднего и среднего планов и восстановлены скрытые участки. При эволюции мягкая аура появляется за питомцем, а искры — перед ним; частицы фона получили разную глубину.\n\nПрими 60 алмазов в подарок!',60),
-  SystemMail('pet_reactions_update','Обновление: питомцы и долина',
+  SystemMail.expiredUpdate('pet_reactions_update','Обновление: питомцы и долина',
     'Дорогой путешественник! Мы обновили Лунную долину:\n\n• Питомцы моргают и реагируют на прикосновения: поглаживание сопровождается сердечками, наклоном и лёгким растяжением по направлению жеста; тап вызывает отдельную реакцию. Даффния не моргает.\n• Добавлены звуковые реакции питомцев.\n• Эволюция получила разные звуки для стадий, свечение по редкости и новые подписи форм. В коллекции появились цвета редкости и история новых эволюций.\n• Добавлена музыкальная игра «Звёздное пианино» со звёздами и цветными кометами.\n• Двенадцать фонов разделены на более крупные планы; картинка питомца получает перспективный эффект при наклоне телефона. Общие элементы вкладок приведены к единому стилю.\n• Закрытые острова на Пути стали чёрно-белыми, а баннер призыва заполняет рамку без пустых краёв.\n\nВ качестве компенсации прими 100 алмазов!',100),
-  SystemMail('marine_update','Обновление: подводный мир',
+  SystemMail.expiredUpdate('marine_update','Обновление: подводный мир',
     'Дорогой путешественник! В долине появились подводные питомцы: Фламме, Фосмерин, Нери, Паф, Марта, Ноктарриус и Левиафан. Даффния получила новый облик, а Сол стал редким.\n\nСобытийные мифические герои сменяются каждое воскресенье в 06:00 МСК. Обновлены баннеры, кнопки и почта; открытые формы питомцев можно выбирать. В благодарность за ожидание прими 60 алмазов!',60),
   SystemMail('welcome','Подарок долины','Спасибо, что путешествуешь по Лунной долине! Прими небольшой подарок.',10),
 ];
@@ -146,9 +161,10 @@ class HatchResult {
 }
 
 class ValleyState extends ChangeNotifier {
-  ValleyState(this.prefs, {DateTime Function()? clock}) : _clock=clock ?? DateTime.now { _ensureSystemMailDates(); }
+  ValleyState(this.prefs, {DateTime Function()? clock, this.systemMessages=systemMail}) : _clock=clock ?? DateTime.now { _ensureSystemMailDates(); }
   final SharedPreferences prefs;
   final DateTime Function() _clock;
+  final List<SystemMail> systemMessages;
   static const key = 'lunar_valley_mobile_v1';
   int coins = 120, gems = 60, eggs = 0, tier = 0, hits = 0;
   int playerLevel = 1, playerXp = 0, gamesPlayed = 0, lastAccuracy = 0, bestReaction = 0, affection = 0;
@@ -176,14 +192,15 @@ class ValleyState extends ChangeNotifier {
   List<String> redeemedPromos=[];
   List<String> readMail=[], deletedMail=[];
   bool updateMailClaimed=false, reactionsUpdateMailClaimed=false, layeredValleyMailClaimed=false, underwaterDepthMailClaimed=false, sunlitRefinementMailClaimed=false, journeyDepthMailClaimed=false;
-  // Each ordinary letter's arrival is fixed on the first launch that knows it.
+  // Non-update letters retain their original first-launch arrival times.
   // Keep expired dates as tombstones so a restart never grants a fresh window.
   Map<String,String> mailReceivedAt={};
-  List<String> birthdayMailClaimed=[];
+  List<String> birthdayMailClaimed=[], claimedUpdateMail=[];
   bool _ensureSystemMailDates() {
     var changed=false;
     final now=_clock().toUtc().toIso8601String();
-    for(final mail in systemMail) {
+    for(final mail in systemMessages) {
+      if(mail.isUpdate) continue;
       if(DateTime.tryParse(mailReceivedAt[mail.id] ?? '')==null) {
         mailReceivedAt[mail.id]=now;changed=true;
       }
@@ -191,8 +208,8 @@ class ValleyState extends ChangeNotifier {
     return changed;
   }
   DateTime get mailNow => _clock();
-  DateTime mailDeadline(SystemMail mail) => mail.deadline ??
-      DateTime.parse(mailReceivedAt[mail.id]!).add(const Duration(days:3));
+  DateTime mailDeadline(SystemMail mail) => mail.deadline ?? (mail.releaseDate!=null ? mail.updateDeadline :
+      mail.expiredUpdate ? DateTime(1970) : DateTime.parse(mailReceivedAt[mail.id]!).add(const Duration(days:3)));
   List<SystemMail> get availableMail {
     final now=_clock();final local=now.toLocal();
     final birthdays=<SystemMail>[];
@@ -203,9 +220,9 @@ class ValleyState extends ChangeNotifier {
         'Сегодня день рождения питомца ${pet.name}! Спасибо, что путешествуешь вместе с нами. Прими праздничный подарок!', 20,
         sender:pet.name, deadline:DateTime(local.year,local.month,local.day+1)));
     }
-    return [...birthdays,...systemMail].where((m)=>!deletedMail.contains(m.id) && now.isBefore(mailDeadline(m))).toList();
+    return [...birthdays,...systemMessages].where((m)=>!m.expiredUpdate && (m.releaseDate==null || (m.hasValidReleaseDate && !now.isBefore(m.releaseStart))) && !deletedMail.contains(m.id) && now.isBefore(mailDeadline(m))).toList();
   }
-  bool mailRewardClaimed(String id)=>id.startsWith('birthday_') ? birthdayMailClaimed.contains(id) : id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : id=='pet_reactions_update' ? reactionsUpdateMailClaimed : id=='layered_valley_update' ? layeredValleyMailClaimed : id=='underwater_depth_update' ? underwaterDepthMailClaimed : id=='sunlit_refinement_update' ? sunlitRefinementMailClaimed : id=='journey_depth_update' ? journeyDepthMailClaimed : true;
+  bool mailRewardClaimed(String id)=>id.startsWith('birthday_') ? birthdayMailClaimed.contains(id) : id=='welcome' ? mailClaimed : id=='marine_update' ? updateMailClaimed : id=='pet_reactions_update' ? reactionsUpdateMailClaimed : id=='layered_valley_update' ? layeredValleyMailClaimed : id=='underwater_depth_update' ? underwaterDepthMailClaimed : id=='sunlit_refinement_update' ? sunlitRefinementMailClaimed : id=='journey_depth_update' ? journeyDepthMailClaimed : claimedUpdateMail.contains(id);
   void _setMailRewardClaimed(String id) {
     if(id.startsWith('birthday_')) {birthdayMailClaimed.add(id);}
     else if(id=='welcome') {mailClaimed=true;}
@@ -215,6 +232,7 @@ class ValleyState extends ChangeNotifier {
     else if(id=='underwater_depth_update') {underwaterDepthMailClaimed=true;}
     else if(id=='sunlit_refinement_update') {sunlitRefinementMailClaimed=true;}
     else if(id=='journey_depth_update') {journeyDepthMailClaimed=true;}
+    else {claimedUpdateMail.add(id);}
   }
   bool get hasMailReward => availableMail.any((m)=>!mailRewardClaimed(m.id));
   void markMailRead(String id) {
@@ -394,6 +412,7 @@ class ValleyState extends ChangeNotifier {
       mailReceivedAt = storedMailDates is Map
           ? {for(final entry in storedMailDates.entries) if(entry.key is String && entry.value is String) entry.key as String:entry.value as String}
           : {};
+      claimedUpdateMail = m['claimedUpdateMail'] is List ? (m['claimedUpdateMail'] as List).whereType<String>().toList() : [];
       birthdayMailClaimed = m['birthdayMailClaimed'] is List
           ? (m['birthdayMailClaimed'] as List).whereType<String>().toList() : [];
       readMail=List<String>.from(m['readMail']??[]);deletedMail=List<String>.from(m['deletedMail']??[]);updateMailClaimed=m['updateMailClaimed'] as bool? ?? false;reactionsUpdateMailClaimed=m['reactionsUpdateMailClaimed'] as bool? ?? false;layeredValleyMailClaimed=m['layeredValleyMailClaimed'] as bool? ?? false;underwaterDepthMailClaimed=m['underwaterDepthMailClaimed'] as bool? ?? false;sunlitRefinementMailClaimed=m['sunlitRefinementMailClaimed'] as bool? ?? false;journeyDepthMailClaimed=m['journeyDepthMailClaimed'] as bool? ?? false;
@@ -440,7 +459,7 @@ class ValleyState extends ChangeNotifier {
       'sound':sound,'music':music,'particles':particles,'backgroundMotion':backgroundMotion,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
-      'mailReceivedAt':mailReceivedAt,'birthdayMailClaimed':birthdayMailClaimed,'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'layeredValleyMailClaimed':layeredValleyMailClaimed,'underwaterDepthMailClaimed':underwaterDepthMailClaimed,'sunlitRefinementMailClaimed':sunlitRefinementMailClaimed,'journeyDepthMailClaimed':journeyDepthMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
+      'mailReceivedAt':mailReceivedAt,'claimedUpdateMail':claimedUpdateMail,'birthdayMailClaimed':birthdayMailClaimed,'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'layeredValleyMailClaimed':layeredValleyMailClaimed,'underwaterDepthMailClaimed':underwaterDepthMailClaimed,'sunlitRefinementMailClaimed':sunlitRefinementMailClaimed,'journeyDepthMailClaimed':journeyDepthMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));
     notifyListeners();
   }
   void reset() {
@@ -449,7 +468,7 @@ class ValleyState extends ChangeNotifier {
     name='Артур'; activePet='shadow_cat'; avatar='assets/streak/main_avatar.png';
     sound=true; music=true; particles=true; backgroundMotion=true; dailyClaimed=false; mailClaimed=false;
     owned=['shadow_cat']; claimedQuests=[]; progress={'shadow_cat': {'level':1,'xp':0,'stage':0}};
-    mailReceivedAt={};birthdayMailClaimed=[];redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false;layeredValleyMailClaimed=false;underwaterDepthMailClaimed=false;sunlitRefinementMailClaimed=false;journeyDepthMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
+    mailReceivedAt={};birthdayMailClaimed=[];claimedUpdateMail=[];redeemedPromos=[];readMail=[];deletedMail=[];updateMailClaimed=false;reactionsUpdateMailClaimed=false;layeredValleyMailClaimed=false;underwaterDepthMailClaimed=false;sunlitRefinementMailClaimed=false;journeyDepthMailClaimed=false; inventory={}; history=[]; summonRemaining=0;summonFeatured='';summonHistory=[];classicHatches=0;eventHatches=0;journeyRewardBaseline=0;journeyRewardsClaimed=[];checkinDay=0;checkinLast='';weeklyClaimed='';dailyQuestClaimed=''; festivalClaimed=''; profileRegistered=false;prologueStarted=false;prologueComplete=false;legacyRegistration=false;prologueStep=0; journeyCompleted=0; journeyChestClaimed=false; loginStreak=0;lastLoginDay='';boostMultiplier=1;boostExpires=''; update();
   }
   int _calendarDiff(DateTime a,DateTime b)=>DateTime.utc(a.year,a.month,a.day).difference(DateTime.utc(b.year,b.month,b.day)).inDays;
   bool canClaimCheckin(DateTime now) {final last=DateTime.tryParse(checkinLast);return last==null || _calendarDiff(now,last)>0;}
