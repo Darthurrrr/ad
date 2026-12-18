@@ -39,3 +39,27 @@ jobs:
           exit "$result"
       - name: Run Flutter tests
         run: python -u tool/run_flutter_test_shard.py ${{ matrix.shard }} 4
+
+  android-debug-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - name: Check packaged debug launcher and label
+        shell: bash
+        run: |
+          set -euo pipefail
+          AAPT=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          "$AAPT" dump badging build/app/outputs/flutter-apk/app-debug.apk > "$RUNNER_TEMP/badging.txt"
+          "$AAPT" dump xmltree build/app/outputs/flutter-apk/app-debug.apk AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
+          python tool/check_debug_apk.py "$RUNNER_TEMP/badging.txt" "$RUNNER_TEMP/manifest.txt"

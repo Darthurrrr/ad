@@ -1,16 +1,23 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- The Flutter debug service needs network access. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application>
-        <!-- Flutter chooses a launcher component from the built APK. The
-             streak icon receiver may disable Launcher0 after installation,
-             so debug runs need an activity that is never switched off. This
-             additional launcher entry exists only in debug builds. -->
-        <activity android:name=".MainActivity" android:exported="true">
+        <!-- Flutter must always be able to launch the same activity in debug.
+             Streak aliases are removed in this variant to avoid a second icon. -->
+        <activity android:name=".MainActivity" android:exported="true"
+            android:label="Детектор внимания">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity-alias android:name=".Launcher0" tools:node="remove" />
+        <activity-alias android:name=".Launcher1" tools:node="remove" />
+        <activity-alias android:name=".Launcher2" tools:node="remove" />
+        <activity-alias android:name=".Launcher3" tools:node="remove" />
+        <activity-alias android:name=".Launcher4" tools:node="remove" />
+        <activity-alias android:name=".Launcher5" tools:node="remove" />
+        <activity-alias android:name=".Launcher6" tools:node="remove" />
     </application>
 </manifest>

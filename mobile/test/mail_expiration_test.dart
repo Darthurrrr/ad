@@ -19,29 +19,38 @@ void main() {
     expect(birthdayLabel('shadow_cat'),'17.01');
   });
 
-  test('ordinary letters expire exactly 72 hours after migration and do not renew on restart', () async {
+  test('old update mail is expired for new and existing saves, without revoking rewards', () async {
     var now=DateTime(2027,11,29,12);
     final prefs=await SharedPreferences.getInstance();
-    await prefs.setString(ValleyState.key,jsonEncode({'gems':123,'mailClaimed':true,'owned':['shadow_cat']}));
+    await prefs.setString(ValleyState.key,jsonEncode({'gems':123,'mailClaimed':true,'updateMailClaimed':true,'owned':['shadow_cat'],'mailReceivedAt':{'marine_update':now.toIso8601String()}}));
     var state=ValleyState(prefs,clock:()=>now)..load();
-    expect(state.gems,123);
-    expect(state.mailClaimed,isTrue);
-    expect(state.availableMail.any((m)=>m.id=='marine_update'),isTrue);
-    final arrival=state.mailReceivedAt['marine_update'];
+    expect(state.gems,123);expect(state.updateMailClaimed,isTrue);
+    for(final mail in systemMail.where((m)=>m.isUpdate)) {
+      expect(state.availableMail.any((m)=>m.id==mail.id),isFalse);
+      expect(state.claimMail(mail.id),isFalse);
+    }
+    now=DateTime(2001); // An old clock must not resurrect retired messages.
+    expect(state.availableMail.any((m)=>m.isUpdate),isFalse);
+    state=ValleyState(prefs,clock:()=>now)..load();
+    expect(state.gems,123);expect(state.updateMailClaimed,isTrue);
+  });
+
+  test('dated update uses three local calendar days, not first launch, and claims persist', () async {
+    var now=DateTime(2027,12,30,23,59);
+    const letter=SystemMail.update('new_update','Обновление','Подарок',60,releaseDate:(2027,12,31));
+    final prefs=await SharedPreferences.getInstance();
+    var state=ValleyState(prefs,clock:()=>now,systemMessages:[letter])..load();
+    expect(state.availableMail,isEmpty);
+    now=DateTime(2027,12,31);expect(state.availableMail.single.id,'new_update');
+    now=DateTime(2028,1,2,23,59);expect(state.availableMail.single.id,'new_update');
+    expect(state.claimMail('new_update'),isTrue);expect(state.gems,120);
     await Future<void>.delayed(Duration.zero);
-    now=now.add(const Duration(days:2,hours:23,minutes:59));
-    state=ValleyState(prefs,clock:()=>now)..load();
-    expect(state.mailReceivedAt['marine_update'],arrival);
-    expect(state.availableMail.any((m)=>m.id=='marine_update'),isTrue);
-    now=now.add(const Duration(minutes:1));
-    expect(state.availableMail,isEmpty);
-    expect(state.claimMail('marine_update'),isFalse);
-    state.claimAllMail();
-    expect(state.gems,123);
-    expect(state.hasMailReward,isFalse);
-    state=ValleyState(prefs,clock:()=>now)..load();
-    expect(state.availableMail,isEmpty);
-    expect(state.mailReceivedAt['marine_update'],arrival);
+    state=ValleyState(prefs,clock:()=>now,systemMessages:[letter])..load();
+    expect(state.claimMail('new_update'),isFalse);expect(state.gems,120);
+    now=DateTime(2028,1,3);expect(state.availableMail,isEmpty);
+    expect(state.claimMail('new_update'),isFalse);
+    final late=ValleyState(await SharedPreferences.getInstance(),clock:()=>now,systemMessages:[letter]);
+    expect(late.availableMail,isEmpty);
   });
 
   test('new saves keep delivery time on restart even without opening mail', () async {

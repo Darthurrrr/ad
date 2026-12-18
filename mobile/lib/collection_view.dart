@@ -43,7 +43,6 @@ class _CollectionViewState extends State<CollectionView> {
               const SizedBox(height:5),if(owned) image else ColorFiltered(colorFilter:const ColorFilter.matrix([.2126,.7152,.0722,0,0,.2126,.7152,.0722,0,0,.2126,.7152,.0722,0,0,0,0,0,1,0]),child:Opacity(opacity:.55,child:image)),
               Text(p.name,textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold)),
               Text(rarityNames[p.rarity]!,style:TextStyle(color:accent,fontSize:12,fontWeight:FontWeight.bold)),
-              Text('День рождения: ${birthdayLabel(p.id)}',style:const TextStyle(fontSize:10,color:ValleyColors.muted)),
               Text(owned?'Ур. ${data['level']} · форма ${stage+1}/${p.formCount}':'Пока не найден',style:const TextStyle(fontSize:11)),
               if(p.id==s.activePet && owned) const Text('Выбран',style:TextStyle(color:Colors.amberAccent,fontSize:11)),
             ])),

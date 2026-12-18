@@ -11,14 +11,16 @@ class Pick implements Random {
   @override bool nextBool()=>false;
   @override double nextDouble()=>.99;
 }
+final activeTestMail = systemMail.map((m) => m.isUpdate
+    ? SystemMail.update(m.id,m.title,m.body,m.gems,releaseDate:(2027,11,29)) : m).toList();
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(()=>SharedPreferences.setMockInitialValues({}));
   test('update compensation is once per save, old welcome flag is respected',() async {
-    final prefs=await SharedPreferences.getInstance();var s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12))..mailClaimed=true;
+    final prefs=await SharedPreferences.getInstance();var s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail)..mailClaimed=true;
     s.update();expect(s.hasMailReward,true);expect(s.claimMail('marine_update'),true);
     expect(s.gems,120);expect(s.claimMail('marine_update'),false);
-    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12))..load();
+    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail)..load();
     expect(s.gems,120);expect(s.updateMailClaimed,true);expect(s.mailClaimed,true);
     expect(s.hasMailReward,true);expect(s.claimMail('pet_reactions_update'),true);
     expect(s.gems,220);expect(s.claimMail('pet_reactions_update'),false);
@@ -27,13 +29,13 @@ void main(){
     expect(s.hasMailReward,true);expect(s.claimMail('sunlit_refinement_update'),true);expect(s.gems,400);expect(s.claimMail('sunlit_refinement_update'),false);
     expect(s.hasMailReward,true);expect(s.claimMail('journey_depth_update'),true);expect(s.gems,460);expect(s.claimMail('journey_depth_update'),false);
     expect(s.hasMailReward,false);s.deleteReadMail();
-    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12))..load();
+    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail)..load();
     expect(s.reactionsUpdateMailClaimed,true);expect(s.layeredValleyMailClaimed,true);expect(s.underwaterDepthMailClaimed,true);expect(s.sunlitRefinementMailClaimed,true);expect(s.journeyDepthMailClaimed,true);
     expect(s.deletedMail,containsAll(['marine_update','pet_reactions_update']));
     expect(s.claimMail('marine_update'),false);expect(s.claimMail('pet_reactions_update'),false);expect(s.claimMail('sunlit_refinement_update'),false);
   });
   test('unclaimed read mail is not deleted; claim all is idempotent',() async {
-    final s=ValleyState(await SharedPreferences.getInstance(),clock:()=>DateTime(2027,11,29,12));
+    final s=ValleyState(await SharedPreferences.getInstance(),clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail);
     s.markMailRead('marine_update');s.deleteReadMail();
     expect(s.deletedMail,isNot(contains('marine_update')));
     s.claimAllMail();expect(s.gems,470);s.claimAllMail();expect(s.gems,470);
@@ -41,14 +43,14 @@ void main(){
   });
   test('old saves receive the new update once without reviving old rewards',() async {
     final prefs=await SharedPreferences.getInstance();
-    var s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12))..mailClaimed=true..updateMailClaimed=true;
+    var s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail)..mailClaimed=true..updateMailClaimed=true;
     s.deletedMail=['welcome','marine_update'];s.update();
-    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12))..load();
+    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail)..load();
     expect(s.hasMailReward,true);
     s.markMailRead('pet_reactions_update');s.deleteReadMail();
     expect(s.deletedMail,isNot(contains('pet_reactions_update')));
     expect(s.claimMail('pet_reactions_update'),true);expect(s.gems,160);
-    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12))..load();
+    await Future<void>.delayed(Duration.zero);s=ValleyState(prefs,clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail)..load();
     expect(s.claimMail('pet_reactions_update'),false);expect(s.hasMailReward,true);
     expect(s.claimMail('layered_valley_update'),true);expect(s.claimMail('layered_valley_update'),false);expect(s.hasMailReward,true);
     expect(s.claimMail('underwater_depth_update'),true);expect(s.claimMail('underwater_depth_update'),false);expect(s.hasMailReward,true);
@@ -56,7 +58,7 @@ void main(){
     expect(s.claimMail('journey_depth_update'),true);expect(s.claimMail('journey_depth_update'),false);expect(s.hasMailReward,false);
   });
   test('all new sea pets belong to the right summon pool',() async {
-    final s=ValleyState(await SharedPreferences.getInstance(),clock:()=>DateTime(2027,11,29,12));
+    final s=ValleyState(await SharedPreferences.getInstance(),clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail);
     for(final e in {'fosmerin':'epic','neri':'epic','paf':'rare','marta':'common','noctarrius':'legendary'}.entries){
       final pool=pets.where((p)=>p.rarity==e.value&&p.summonable&&!p.eventOnly).toList();
       final i=pool.indexWhere((p)=>p.id==e.key);expect(i,greaterThanOrEqualTo(0));
@@ -68,7 +70,7 @@ void main(){
     final result=s.hitEgg(Pick(0)..calls=1)!;expect(result.pet.id,'leviathan');
   });
   testWidgets('mail shows detail and claims one or all without losing rewards', (tester) async {
-    final s=ValleyState(await SharedPreferences.getInstance(),clock:()=>DateTime(2027,11,29,12));
+    final s=ValleyState(await SharedPreferences.getInstance(),clock:()=>DateTime(2027,11,29,12),systemMessages:activeTestMail);
     tester.view.physicalSize=const Size(900,420);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(home:MailScreen(state:s)));await tester.pump();

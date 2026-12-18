@@ -7,6 +7,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ApplicationInfo;
 
 /** Changes only launcher aliases; streak accounting remains in Flutter's save. */
 public class StreakIconReceiver extends BroadcastReceiver {
@@ -18,6 +19,15 @@ public class StreakIconReceiver extends BroadcastReceiver {
         refresh(context);
     }
     static void refresh(Context context) {
+        // Debug has one permanent launcher activity and no aliases. Cancel any
+        // alarm left by an older build before touching component settings.
+        if ((context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            Intent intent = new Intent(context, StreakIconReceiver.class).setAction("com.example.lunar_valley.STREAK_TICK");
+            PendingIntent alarm = PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            manager.cancel(alarm);
+            return;
+        }
         long deadline = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("deadline", 0L);
         long left = deadline - System.currentTimeMillis();
         int stage = deadline == 0 || left > 24*HOUR ? 0 : left <= 0 ? 6 : left <= HOUR ? 5 : left <= 3*HOUR ? 4 : left <= 6*HOUR ? 3 : left <= 12*HOUR ? 2 : 1;
