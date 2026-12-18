@@ -1,7 +1,10 @@
 package com.example.lunar_valley;
 
 import androidx.annotation.NonNull;
+import android.Manifest;
 import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
@@ -14,6 +17,16 @@ import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 
 public class MainActivity extends FlutterActivity {
+    private MethodChannel.Result permissionResult;
+    private static final int NOTIFICATION_PERMISSION=918;
+    @Override public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults);
+        if(requestCode==NOTIFICATION_PERMISSION && permissionResult!=null) {
+            MethodChannel.Result result=permissionResult; permissionResult=null;
+            result.success(grantResults.length>0 && grantResults[0]==PackageManager.PERMISSION_GRANTED && ReminderReceiver.canNotify(this));
+        }
+    }
+
     @Override public void configureFlutterEngine(@NonNull FlutterEngine engine) {
         super.configureFlutterEngine(engine);
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "lunar_valley/streak_icon")
@@ -21,6 +34,22 @@ public class MainActivity extends FlutterActivity {
                 if (call.method.equals("setDeadline")) {
                     Number deadline = call.argument("deadline");
                     StreakIconReceiver.updateDeadline(this, deadline == null ? 0L : deadline.longValue());
+                    result.success(null);
+                } else result.notImplemented();
+            });
+        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "lunar_valley/reminders")
+            .setMethodCallHandler((call,result) -> {
+                if(call.method.equals("requestPermission")) {
+                    if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
+                        if(permissionResult!=null) {result.error("busy","Permission request already in progress",null);return;}
+                        permissionResult=result;
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);
+                    } else result.success(ReminderReceiver.canNotify(this));
+                } else if(call.method.equals("sync")) {
+                    Boolean enabled=call.argument("enabled");String checkin=call.argument("checkinDay");
+                    Number streak=call.argument("streakDeadline"),mail=call.argument("mailDeadline");
+                    ReminderReceiver.sync(this,Boolean.TRUE.equals(enabled),checkin==null?"":checkin,
+                        streak==null?0L:streak.longValue(),mail==null?0L:mail.longValue());
                     result.success(null);
                 } else result.notImplemented();
             });

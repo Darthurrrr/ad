@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'model.dart';
+import 'reminders.dart';
 import 'games.dart';
 import 'effects.dart';
 import 'pet_blink_face.dart';
@@ -71,8 +72,9 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
     super.initState();
     music=MusicController(PlayerMusicOutput(),chooseBackgroundTrack(Random()));
     _effectDone=effect.onPlayerComplete.listen((_) { _duckFallback?.cancel(); music.setDucked(false); });
-    WidgetsBinding.instance.addObserver(this); s.addListener(syncMusic); s.addListener(syncStreakIcon); s.recordDailyLogin(DateTime.now()); syncStreakIcon(); syncMusic();
+    WidgetsBinding.instance.addObserver(this); s.addListener(syncMusic); s.addListener(syncStreakIcon); s.addListener(syncReminders); s.recordDailyLogin(DateTime.now()); syncStreakIcon(); syncReminders(); syncMusic();
   }
+  void syncReminders() { unawaited(ReminderService.sync(s)); }
   void syncMusic() { music.synchronize(loading:loading,enabled:s.music,foreground:foreground,underwater:s.pet.world=='underwater'); }
   void setTrainingMusic(bool playing) { music.setTraining(playing); }
   void finishLoading() {
@@ -102,10 +104,10 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (!foreground) { _effectRequest++; _duckFallback?.cancel(); effect.stop(); hatchEffect.stop(); music.setDucked(false); } else { s.recordDailyLogin(DateTime.now()); lastIconDeadline=null; syncStreakIcon(); }
+    if (!foreground) { _effectRequest++; _duckFallback?.cancel(); effect.stop(); hatchEffect.stop(); music.setDucked(false); } else { s.recordDailyLogin(DateTime.now()); lastIconDeadline=null; syncStreakIcon(); syncReminders(); }
     syncMusic();
   }
-  @override void dispose(){disposed=true; _duckFallback?.cancel(); _effectDone?.cancel(); WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); music.dispose(); effect.dispose(); hatchEffect.dispose(); super.dispose();}
+  @override void dispose(){disposed=true; _duckFallback?.cancel(); _effectDone?.cancel(); WidgetsBinding.instance.removeObserver(this); s.removeListener(syncMusic); s.removeListener(syncStreakIcon); s.removeListener(syncReminders); music.dispose(); effect.dispose(); hatchEffect.dispose(); super.dispose();}
   @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false, title:'Детектор внимания', theme:valleyTheme(), scrollBehavior:const MaterialScrollBehavior().copyWith(physics:const ClampingScrollPhysics()), navigatorObservers: [homeRouteObserver], builder:(context,child)=>BackgroundMotionScope(state:s,child:TrainingMusicScope(onTrainingChanged:setTrainingMusic,onShopChanged:music.setShop,onPianoChanged:music.setPiano,child:child!)), home: AnimatedBuilder(animation:s,builder:(context,_)=>loading ? LoadingScreen(onReady:finishLoading,particles:s.particles,backgroundMotion:s.backgroundMotion) : (s.legacyRegistration && !s.profileRegistered ? RegistrationScreen(state:s) : (s.prologueComplete || s.legacyRegistration ? Home(s:s, play:play) : PrologueScreen(state:s,play:play)))));
 }
 
@@ -300,7 +302,13 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
         case 'Рейтинг': return RankingBoard(state:s);
         case 'Аналитика': final avg=s.history.isEmpty?0:(s.history.map((h)=>h['accuracy'] as int).reduce((a,b)=>a+b)/s.history.length).round(); return Column(children:[Text('Игр: ${s.gamesPlayed}    Средняя точность: ${s.history.isEmpty?'—':'$avg%'}    Лучшая реакция: ${s.bestReaction==0?'—':'${s.bestReaction} мс'}'),if(s.history.isEmpty) const Text('История появится после первой тренировки.'),...s.history.take(8).map((h)=>row('✦',h['title'],'Ошибок: ${h['errors']} · ${h['avg']} мс',Text('${h['accuracy']}%')))]);
         case 'Настройки': return Column(children:[
-          if(const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) row('🛠','Локальный режим разработчика','Не защита аккаунта и не настоящий донат',button('Открыть',()=>open(context,'Админ'))),SwitchListTile(title:const Text('Музыка долины'),value:s.music,onChanged:(v){s.music=v;s.update();}),SwitchListTile(title:const Text('Звуковые эффекты'),value:s.sound,onChanged:(v){s.sound=v;s.update();}),SwitchListTile(title:const Text('Частицы и лепестки'),value:s.particles,onChanged:(v){s.particles=v;s.update();}),SwitchListTile(title:const Text('Движение фона'),subtitle:const Text('Фон и питомец реагируют на наклон телефона'),value:s.backgroundMotion,onChanged:(v){s.backgroundMotion=v;s.update();}),row('📊','Аналитика','История и результаты тренировок',OutlinedButton(key:const ValueKey('settings-analytics'),onPressed:()=>open(this.context,'Аналитика'),child:const Text('Открыть'))),
+          if(const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) row('🛠','Локальный режим разработчика','Не защита аккаунта и не настоящий донат',button('Открыть',()=>open(context,'Админ'))),SwitchListTile(title:const Text('Музыка долины'),value:s.music,onChanged:(v){s.music=v;s.update();}),SwitchListTile(title:const Text('Звуковые эффекты'),value:s.sound,onChanged:(v){s.sound=v;s.update();}),SwitchListTile(title:const Text('Частицы и лепестки'),value:s.particles,onChanged:(v){s.particles=v;s.update();}),SwitchListTile(title:const Text('Движение фона'),subtitle:const Text('Фон и питомец реагируют на наклон телефона'),value:s.backgroundMotion,onChanged:(v){s.backgroundMotion=v;s.update();}),SwitchListTile(key:const ValueKey('settings-reminders'),title:const Text('Напоминания'),subtitle:const Text('Ежедневный подарок, серия входов и письма · Android'),value:s.remindersEnabled,onChanged:ReminderService.supported ? (v) async {
+            if(v && !await ReminderService.requestPermission()) {
+              if(context.mounted) message(context,'Разреши уведомления в настройках Android');
+              return;
+            }
+            s.remindersEnabled=v;s.update();
+          } : null),row('📊','Аналитика','История и результаты тренировок',OutlinedButton(key:const ValueKey('settings-analytics'),onPressed:()=>open(this.context,'Аналитика'),child:const Text('Открыть'))),
           row('💬','Диалог с Новой','Сюжет, тренировки и рейтинг',OutlinedButton(key:const ValueKey('settings-nova-chat'),onPressed:(){play('soft_ui');Navigator.push(this.context,ValleyPageRoute<void>(builder:(_)=>NovaChatScreen(state:s)));},child:const Text('Поговорить'))),
           const Text('Прогресс хранится на этом устройстве.'),TextButton(onPressed:() async {final yes=await showDialog<bool>(context:context,builder:(c)=>ValleyDialog(title:'Удалить прогресс?',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Это действие нельзя отменить.',style:TextStyle(color:ValleyColors.muted)),const SizedBox(height:16),Wrap(alignment:WrapAlignment.end,spacing:12,runSpacing:8,children:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))])])));if(yes==true){s.reset(); if(context.mounted){Navigator.pop(context); message(context,'Прогресс сброшен');}}},child:const Text('Сбросить локальный прогресс'))]);
         case 'Админ': if(!const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) return const SizedBox.shrink(); return Column(children:[
