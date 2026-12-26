@@ -56,13 +56,16 @@ const pianoChart=<PianoCue>[
 
 /// Geometry shared by painting and hit testing. t=1 is the luminous hit arc.
 Offset pianoPath(Size size,double lane,double t) {
-  final x=.14+lane*.18;
-  final bend=(x-.5)/.36;
-  final end=Offset(size.width*x,size.height*(.76+.17*(1-bend*bend)));
-  final start=Offset(size.width*(.5+(x-.5)*.16),size.height*.055);
-  return Offset.lerp(start,end,t.clamp(0.0,1.0).toDouble())!;
+  final x=size.width*(.14+lane*.18);
+  return Offset(x,size.height*(.06+.72*t.clamp(0.0,1.0)));
 }
-const pianoLead=2.5, pianoWindow=.28, pianoHold=1.25;
+// Broad lane-sized targets are more forgiving on compact touchscreens.
+bool pianoInTarget(Size size,double lane,Offset position) {
+  final target=pianoPath(size,lane,1);
+  return (position.dx-target.dx).abs()<=size.width*.085 &&
+      position.dy>=size.height*.65 && position.dy<=size.height;
+}
+const pianoLead=2.5, pianoWindow=.42, pianoHold=1.25;
 
 class StarPianoScreen extends StatefulWidget {
   const StarPianoScreen({super.key,required this.state,this.random,this.audio});
@@ -99,7 +102,7 @@ class _StarPianoScreenState extends State<StarPianoScreen> with SingleTickerProv
     }
     if(holding!=null){
       final cue=pianoChart[holding!];
-      if(fieldSize!=null && finger!=null && (holdPosition(cue,fieldSize!)-finger!).distance<math.max(38.0,fieldSize!.width*.065)) lastGood=time;
+      if(fieldSize!=null && finger!=null && pianoInTarget(fieldSize!,cue.lane.toDouble(),finger!)) lastGood=time;
       if(time>lastGood+.30){_endHold(false);}
       else if(time>=cue.time+pianoHold){_endHold(true);}
     }
@@ -117,17 +120,13 @@ class _StarPianoScreenState extends State<StarPianoScreen> with SingleTickerProv
     widget.state.recordGame('Звёздное пианино',correct,errors,[],(time*1000).round(),gameId:'star_piano');
     setState(()=>finished=true);
   }
-  Offset holdPosition(PianoCue cue,Size size){
-    final p=((time-cue.time)/pianoHold).clamp(0.0,1.0).toDouble();
-    return pianoPath(size,cue.lane+(cue.endLane!-cue.lane)*p,1);
-  }
   void down(PointerDownEvent e,Size size){
     if(pointer!=null)return;
-    int? best;double distance=double.infinity;
+    int? best;double closest=double.infinity;
     for(var i=0;i<pianoChart.length;i++){
       final c=pianoChart[i];if(done.contains(i)||(time-c.time).abs()>pianoWindow)continue;
-      final d=(pianoPath(size,c.lane.toDouble(),1)-e.localPosition).distance;
-      if(d<math.max(34.0,size.width*.055)&&d<distance){best=i;distance=d;}
+      final delta=(time-c.time).abs();
+      if(pianoInTarget(size,c.lane.toDouble(),e.localPosition) && delta<closest){best=i;closest=delta;}
     }
     if(best==null)return;
     final cue=pianoChart[best];
@@ -138,7 +137,7 @@ class _StarPianoScreenState extends State<StarPianoScreen> with SingleTickerProv
   void move(PointerMoveEvent e,Size size){
     if(pointer!=e.pointer||holding==null)return;
     finger=e.localPosition;
-    if((holdPosition(pianoChart[holding!],size)-finger!).distance<math.max(38.0,size.width*.065))lastGood=time;
+    if(pianoInTarget(size,pianoChart[holding!].lane.toDouble(),finger!))lastGood=time;
   }
   void up(PointerEvent e){if(pointer!=e.pointer)return;_endHold(false);setState((){});}
   @override void dispose(){clock.dispose();if(started&&!finished)pianoMusic?.call(false);widget.state.removeListener(_settingsChanged);WidgetsBinding.instance.removeObserver(this);audio.stopAll();audio.dispose();super.dispose();}
@@ -147,7 +146,7 @@ class _StarPianoScreenState extends State<StarPianoScreen> with SingleTickerProv
     return Scaffold(body:DecoratedBox(decoration:const BoxDecoration(image:DecorationImage(image:AssetImage('assets/backgrounds/star_piano_scene.png'),fit:BoxFit.cover,colorFilter:ColorFilter.mode(Color(0x440a0818),BlendMode.darken))),child:SafeArea(child:Padding(padding:const EdgeInsets.all(10),child:Column(children:[
       Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),const Expanded(child:Text('ЗВЁЗДНОЕ ПИАНИНО',textAlign:TextAlign.center,style:TextStyle(color:ValleyColors.gold,fontSize:18,fontWeight:FontWeight.bold))),Text(started&&!finished?'✦ $correct':'')]),
       Expanded(child:!started||finished?Center(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Text('♫  ✦',style:TextStyle(color:ValleyColors.gold,fontSize:48)),Text(finished?'Поймано: $correct / ${pianoChart.length} · $accuracy%':'Нажимай ноты, когда они достигают светящейся дуги. Длинную ноту веди по дуге.',textAlign:TextAlign.center),
+        const Text('♫  ✦',style:TextStyle(color:ValleyColors.gold,fontSize:48)),Text(finished?'Поймано: $correct / ${pianoChart.length} · $accuracy%':'Нажимай на дорожку, когда нота достигнет светящейся линии. Цветную ноту удерживай на месте.',textAlign:TextAlign.center),
         const SizedBox(height:8),Text(finished?'Опыт игрока и питомца начислен.':'Ноты звучат поверх музыки. Пропуски не заканчивают игру.',textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
         const SizedBox(height:10),FilledButton(onPressed:begin,child:Text(finished?'Повторить':'Начать')),
       ]))):LayoutBuilder(builder:(context,box){final size=Size(box.maxWidth,box.maxHeight);fieldSize=size;return ClipRRect(borderRadius:BorderRadius.circular(18),child:Listener(key:const ValueKey('star-piano-field'),behavior:HitTestBehavior.opaque,onPointerDown:(e)=>down(e,size),onPointerMove:(e)=>move(e,size),onPointerUp:up,onPointerCancel:up,child:CustomPaint(painter:_PianoPainter(time,done,holding),size:Size.infinite)));})),
@@ -164,17 +163,23 @@ class _PianoPainter extends CustomPainter {
     for(var i=0;i<45;i++){final x=((i*73)%997)/997*size.width,y=((i*137)%997)/997*size.height;canvas.drawCircle(Offset(x,y),i%7==0?1.5:.7,Paint()..color=const Color(0x88e8dfff));}
     final track=Paint()..color=const Color(0x527d99c6)..strokeWidth=1.1;
     for(var lane=0;lane<5;lane++)canvas.drawLine(pianoPath(size,lane.toDouble(),0),pianoPath(size,lane.toDouble(),1),track);
-    final arc=Path();for(var i=0;i<=80;i++){final point=pianoPath(size,i/20,1);if(i==0){arc.moveTo(point.dx,point.dy);}else{arc.lineTo(point.dx,point.dy);}}
-    canvas.drawPath(arc,Paint()..color=const Color(0x66ffda88)..style=PaintingStyle.stroke..strokeWidth=9..maskFilter=const MaskFilter.blur(BlurStyle.normal,8));
-    canvas.drawPath(arc,Paint()..color=const Color(0xffffe8ad)..style=PaintingStyle.stroke..strokeWidth=3..strokeCap=StrokeCap.round);
-    for(var i=0;i<5;i++){final p=pianoPath(size,i.toDouble(),1);canvas.drawCircle(p,5,Paint()..color=const Color(0xfffff7df));}
+    final hitY=pianoPath(size,0,1).dy;
+    canvas.drawLine(Offset(size.width*.06,hitY),Offset(size.width*.94,hitY),Paint()..color=const Color(0x88ffda88)..strokeWidth=8..maskFilter=const MaskFilter.blur(BlurStyle.normal,8));
+    canvas.drawLine(Offset(size.width*.06,hitY),Offset(size.width*.94,hitY),Paint()..color=const Color(0xffffe8ad)..strokeWidth=2);
+    for(var i=0;i<5;i++) {
+      final center=pianoPath(size,i.toDouble(),1);
+      final pad=RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(center.dx,size.height*.85),width:size.width*.155,height:size.height*.24),const Radius.circular(14));
+      canvas.drawRRect(pad,Paint()..color=_StarPianoScreenState.colors[i].withValues(alpha:.15));
+      canvas.drawRRect(pad,Paint()..color=_StarPianoScreenState.colors[i].withValues(alpha:.7)..style=PaintingStyle.stroke..strokeWidth=1.5);
+      canvas.drawCircle(center,4,Paint()..color=const Color(0xfffff7df));
+    }
     for(var i=0;i<pianoChart.length;i++){
       if(done.contains(i))continue;final cue=pianoChart[i];final progress=1-(cue.time-time)/pianoLead;if(progress<0||(progress>1.15 && holding!=i))continue;
       final lane=cue.lane.toDouble();final color=_StarPianoScreenState.colors[cue.lane];
       if(cue.isLong){
         final tailProgress=(1-(cue.time+pianoHold-time)/pianoLead).clamp(0.0,1.0).toDouble();
-        final head=holding==i?pianoPath(size,lane+(cue.endLane!-lane)*((time-cue.time)/pianoHold).clamp(0.0,1.0).toDouble(),1):pianoPath(size,lane,progress);
-        final tail=pianoPath(size,cue.endLane!.toDouble(),tailProgress);
+        final head=holding==i?pianoPath(size,lane,1):pianoPath(size,lane,progress);
+        final tail=pianoPath(size,lane,tailProgress);
         canvas.drawLine(tail,head,Paint()..color=color.withValues(alpha:.28)..strokeWidth=27..strokeCap=StrokeCap.round);
         canvas.drawLine(tail,head,Paint()..color=color.withValues(alpha:.8)..strokeWidth=2);
         _orb(canvas,tail,color,8);_orb(canvas,head,color,16);

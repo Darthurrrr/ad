@@ -85,8 +85,17 @@ public class ReminderReceiver extends BroadcastReceiver {
     }
 
     static boolean canNotify(Context context) {
+        NotificationManager manager=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationChannel channel=Build.VERSION.SDK_INT>=26?manager.getNotificationChannel(CHANNEL):null;
         return (Build.VERSION.SDK_INT<33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)
-            && NotificationManagerCompat.from(context).areNotificationsEnabled();
+            && NotificationManagerCompat.from(context).areNotificationsEnabled()
+            && (channel==null || channel.getImportance()!=NotificationManager.IMPORTANCE_NONE);
+    }
+
+    static boolean showTest(Context context) {
+        if(!canNotify(context)) return false;
+        show(context,3);
+        return true;
     }
 
     private static void show(Context context, int index) {
@@ -94,7 +103,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Напоминания игры",NotificationManager.IMPORTANCE_DEFAULT));
         Intent open=new Intent(context,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent tap=PendingIntent.getActivity(context,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-        String[] texts={"Ежедневный подарок ждёт тебя в событиях.","Серия входов скоро завершится. Загляни в игру, чтобы её сохранить.","В почте есть награда, срок которой скоро закончится."};
+        String[] texts={"Ежедневный подарок ждёт тебя в событиях.","Серия входов скоро завершится. Загляни в игру, чтобы её сохранить.","В почте есть награда, срок которой скоро закончится.","Проверка: уведомления игры работают."};
         manager.notify(200+index,new NotificationCompat.Builder(context,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Детектор внимания")
             .setContentText(texts[index]).setStyle(new NotificationCompat.BigTextStyle().bigText(texts[index]))

@@ -25,11 +25,13 @@ void main(){
     await tester.tap(find.text('Начать'));await tester.pump();
   }
   Offset point(WidgetTester tester,double lane){final f=find.byKey(const ValueKey('star-piano-field'));return tester.getTopLeft(f)+pianoPath(tester.getSize(f),lane,1);}
-  test('chart uses five convergent paths and separates long notes from following notes',(){
+  test('chart uses five vertical lanes and separates long notes from following notes',(){
     final size=const Size(800,300);
-    expect(pianoPath(size,0,0).dx,greaterThan(pianoPath(size,0,1).dx));
-    expect(pianoPath(size,4,0).dx,lessThan(pianoPath(size,4,1).dx));
-    expect(pianoPath(size,2,1).dy,greaterThan(pianoPath(size,0,1).dy));
+    expect(pianoPath(size,0,0).dx,pianoPath(size,0,1).dx);
+    expect(pianoPath(size,4,0).dx,pianoPath(size,4,1).dx);
+    expect(pianoPath(size,2,1).dy,pianoPath(size,0,1).dy);
+    expect(pianoInTarget(size,0,Offset(size.width*.14,size.height*.96)),isTrue);
+    expect(pianoInTarget(size,0,Offset(size.width*.50,size.height*.96)),isFalse);
     for(var i=0;i<pianoChart.length-1;i++) {
       expect(pianoChart[i+1].time-pianoChart[i].time,greaterThanOrEqualTo(pianoChart[i].isLong?pianoHold:.5));
     }
@@ -42,11 +44,11 @@ void main(){
     expect(audio.calls,contains('note:0'));expect(find.text('✦ 1'),findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());expect(music,[true,false]);expect(audio.calls.last,'dispose');
   });
-  testWidgets('a long note must be traced along the arc and sustains its sound',(tester) async {
+  testWidgets('a long note can be held on its lane and sustains its sound',(tester) async {
     final s=await makeState();final audio=FakePianoAudio();final music=<bool>[];
     await show(tester,s,audio,music);await tester.pump(const Duration(milliseconds:4900));
     final gesture=await tester.startGesture(point(tester,1));await tester.pump();expect(audio.calls,contains('start:3'));
-    for(var i=1;i<=13;i++){await tester.pump(const Duration(milliseconds:100));await gesture.moveTo(point(tester,1+i/12.5));}
+    for(var i=1;i<=13;i++){await tester.pump(const Duration(milliseconds:100));await gesture.moveTo(point(tester,1));}
     await tester.pump();expect(audio.calls,contains('stop-comet'));expect(find.text('✦ 1'),findsOneWidget);
     await gesture.up();await tester.pumpWidget(const SizedBox.shrink());
   });

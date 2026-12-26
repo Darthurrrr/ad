@@ -17,7 +17,7 @@ void main() {
       expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
       expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WAVE');
     }
-    expect(pets.where((pet) => pet.summonable).map((pet) => petInteractionSound(pet.id)).toSet().length, 28);
+    expect(pets.where((pet) => pet.summonable).map((pet) => petInteractionSound(pet.id)).toSet().length, 29);
     expect(petInteractionSound('fenrir'), 'fenrir_bark');
     expect(petInteractionSound('aurora_stag'), 'pet_aurora');
     expect(petInteractionSound('sakura_stag'), 'pet_sakura');
@@ -74,7 +74,7 @@ void main() {
       'dusk_moth_form1': [143, 165, 303, 250], 'dusk_moth_form2': [325, 202, 466, 269],
       'dusk_moth_form3': [467, 259, 599, 322],
     };
-    expect(blinkingPets, pets.where((pet) => pet.summonable && pet.id != 'daffnia').map((pet) => pet.id).toSet());
+    expect(blinkingPets, pets.where((pet) => pet.summonable && !{'daffnia','aurora_owl'}.contains(pet.id)).map((pet) => pet.id).toSet());
     expect(bounds.length, blinkingPets.length * 3);
     for (final pet in blinkingPets) {
       for (var form = 1; form <= 3; form++) {

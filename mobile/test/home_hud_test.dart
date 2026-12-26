@@ -48,6 +48,16 @@ void main(){
     expect(tester.widget<SidebarButton>(events).showBadge,isFalse);
     expect(tester.takeException(),isNull);await tester.pumpWidget(const SizedBox.shrink());
   });
+  testWidgets('calendar glows only when the current streak is saved', (tester) async {
+    await showHome(tester);
+    expect(find.byKey(const ValueKey('streak-saved-glow')),findsNothing);
+    state.recordDailyLogin(DateTime.now());await tester.pump();
+    expect(find.byKey(const ValueKey('streak-saved-glow')),findsOneWidget);
+    state.lastLoginDay=DateTime(2000,1,1).toIso8601String();state.update();await tester.pump();
+    expect(find.byKey(const ValueKey('streak-saved-glow')),findsNothing);
+    expect(find.byTooltip('Календарь'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('start opens the journey instead of the games list', (tester) async {
     await showHome(tester);
     await tester.tap(find.byKey(const ValueKey('home-start')));await tester.pump();await tester.pump(const Duration(milliseconds:400));

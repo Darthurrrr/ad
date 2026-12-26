@@ -81,6 +81,13 @@ class _ValleyAppState extends State<ValleyApp> with WidgetsBindingObserver {
     if(!mounted || !loading) return;
     setState(()=>loading=false);
     syncMusic();
+    unawaited(_promptForNotifications());
+  }
+  Future<void> _promptForNotifications() async {
+    if(!ReminderService.supported || s.notificationPrompted) return;
+    s.notificationPrompted=true;s.update();
+    final allowed=await ReminderService.requestInitialPermission();
+    if(!disposed && allowed==true) {s.remindersEnabled=true;s.update();}
   }
   void play(String name) {
     if (!s.sound || !foreground || disposed) return;
@@ -308,7 +315,15 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
               return;
             }
             s.remindersEnabled=v;s.update();
-          } : null),row('📊','Аналитика','История и результаты тренировок',OutlinedButton(key:const ValueKey('settings-analytics'),onPressed:()=>open(this.context,'Аналитика'),child:const Text('Открыть'))),
+          } : null),
+          if(ReminderService.supported) Wrap(spacing:8,runSpacing:4,children:[
+            OutlinedButton(key:const ValueKey('test-notification'),onPressed:() async {
+              if(!s.remindersEnabled) {if(context.mounted) message(context,'Сначала включи напоминания');return;}
+              final sent=await ReminderService.testNotification();
+              if(context.mounted) message(context,sent?'Проверочное уведомление отправлено':'Разреши уведомления в настройках Android');
+            },child:const Text('Проверить уведомление')),
+            TextButton(onPressed:ReminderService.openSettings,child:const Text('Настройки Android')),
+          ]),row('📊','Аналитика','История и результаты тренировок',OutlinedButton(key:const ValueKey('settings-analytics'),onPressed:()=>open(this.context,'Аналитика'),child:const Text('Открыть'))),
           row('💬','Диалог с Новой','Сюжет, тренировки и рейтинг',OutlinedButton(key:const ValueKey('settings-nova-chat'),onPressed:(){play('soft_ui');Navigator.push(this.context,ValleyPageRoute<void>(builder:(_)=>NovaChatScreen(state:s)));},child:const Text('Поговорить'))),
           const Text('Прогресс хранится на этом устройстве.'),TextButton(onPressed:() async {final yes=await showDialog<bool>(context:context,builder:(c)=>ValleyDialog(title:'Удалить прогресс?',child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Text('Это действие нельзя отменить.',style:TextStyle(color:ValleyColors.muted)),const SizedBox(height:16),Wrap(alignment:WrapAlignment.end,spacing:12,runSpacing:8,children:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Отмена')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Удалить'))])])));if(yes==true){s.reset(); if(context.mounted){Navigator.pop(context); message(context,'Прогресс сброшен');}}},child:const Text('Сбросить локальный прогресс'))]);
         case 'Админ': if(!const bool.fromEnvironment('VALLEY_ADMIN',defaultValue:false)) return const SizedBox.shrink(); return Column(children:[
@@ -332,7 +347,10 @@ class _HomeState extends State<Home> with RouteAware, WidgetsBindingObserver, Ti
     return Scaffold(body:Listener(onPointerDown: (_) { if (!_hidden) _scheduleIdle(); }, child:Stack(fit:StackFit.expand,children:[ParallaxBackground(asset:underwater?'assets/backgrounds/underwater.png':'assets/backgrounds/${day?'sunlit_valley.png':'sakura_valley.jpg'}',enabled:s.backgroundMotion && _routeActive && _foreground),Container(decoration:BoxDecoration(gradient:RadialGradient(radius:1.1,colors:[Colors.transparent,Colors.black.withValues(alpha:.52)]))),if(s.particles && underwater) const BubbleField(),if(s.particles && !underwater) SparkleField(count:18, night:!day),if(s.particles && !underwater) const WindStreaks(),Positioned.fill(child: GestureDetector(key: const ValueKey('background'), behavior: HitTestBehavior.opaque, onTap: _showInterface)),SafeArea(child:LayoutBuilder(builder:(context,box)=>Stack(children:[
       Positioned(top:4,left:8,right:8,child:_hud(Row(children:[Tooltip(message:'Профиль',child:GestureDetector(key:const ValueKey('profile-avatar'),onTap:()=>_profile(context),child:ProfileAvatarFrame(avatar:s.avatar,size:52))),
         Expanded(child:GestureDetector(onTap:()=>_profile(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[Text(s.name,overflow:TextOverflow.ellipsis,maxLines:1,style:const TextStyle(fontWeight:FontWeight.bold,shadows:[Shadow(color:Colors.black,blurRadius:5)])),Text('${s.playerXp} / ${100+s.playerLevel*25} XP',overflow:TextOverflow.ellipsis,maxLines:1,style:const TextStyle(fontSize:10,shadows:[Shadow(color:Colors.black,blurRadius:5)]))])))),
-        ResourceCapsule(icon:'coin_icon.png',value:s.coins,onTap:()=>open(context,'Магазин')),const SizedBox(width:4),ResourceCapsule(icon:'summon/diamond.png',value:s.gems,onTap:()=>open(context,'Магазин')),for(final e in [('Почта',Icons.mail),('Календарь',Icons.calendar_month),('Настройки',Icons.settings)]) Stack(clipBehavior:Clip.none,children:[IconButton(tooltip:e.$1,onPressed:()=>open(context,e.$1),icon:Icon(e.$2)),if((e.$1=='Календарь' && !s.dailyClaimed) || (e.$1=='Почта' && s.hasMailReward)) Positioned(right:4,top:3,child:CircleAvatar(key:ValueKey(e.$1=='Почта'?'mail-badge':'checkin-badge'),radius:7,backgroundColor:Colors.red,child:const Text('!',style:TextStyle(color:Colors.white,fontSize:9))))])]))),
+        ResourceCapsule(icon:'coin_icon.png',value:s.coins,onTap:()=>open(context,'Магазин')),const SizedBox(width:4),ResourceCapsule(icon:'summon/diamond.png',value:s.gems,onTap:()=>open(context,'Магазин')),for(final e in [('Почта',Icons.mail),('Календарь',Icons.calendar_month),('Настройки',Icons.settings)]) Stack(clipBehavior:Clip.none,children:[IconButton(tooltip:e.$1,onPressed:()=>open(context,e.$1),icon:Icon(e.$2,color:e.$1=='Календарь' && s.streakSavedToday(DateTime.now())?const Color(0xffffd77b):null,
+          shadows:e.$1=='Календарь' && s.streakSavedToday(DateTime.now())?const [Shadow(color:Color(0xffffa329),blurRadius:14),Shadow(color:Color(0xffffd673),blurRadius:6)]:null)),
+          if(e.$1=='Календарь' && s.streakSavedToday(DateTime.now())) Positioned(left:2,bottom:1,child:IgnorePointer(child:Container(key:const ValueKey('streak-saved-glow'),padding:const EdgeInsets.symmetric(horizontal:3,vertical:1),decoration:BoxDecoration(color:const Color(0xffb45225),borderRadius:BorderRadius.circular(7),boxShadow:const [BoxShadow(color:Color(0x99ffac3b),blurRadius:8)]),child:Text('🔥${s.loginStreak}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:8))))),
+          if((e.$1=='Календарь' && !s.dailyClaimed) || (e.$1=='Почта' && s.hasMailReward)) Positioned(right:4,top:3,child:CircleAvatar(key:ValueKey(e.$1=='Почта'?'mail-badge':'checkin-badge'),radius:7,backgroundColor:Colors.red,child:const Text('!',style:TextStyle(color:Colors.white,fontSize:9))))])]))),
       Positioned(left:8,top:60,bottom:65,child:_hud(SingleChildScrollView(child:Column(children:[for(final e in [('События',Icons.auto_awesome),('Задания',Icons.assignment),('Достижения',Icons.emoji_events),('Рейтинг',Icons.leaderboard)]) SidebarButton(label:e.$1,icon:e.$2,showBadge:e.$1=='Задания'?(s.dailyQuestReady(DateTime.now())||(s.gamesPlayed>=3 && !s.claimedQuests.contains('games'))||(s.lastAccuracy>=80 && !s.claimedQuests.contains('accuracy'))||(s.affection>=5 && !s.claimedQuests.contains('pet'))):e.$1=='События'?(s.canClaimCheckin(DateTime.now())||(FestivalWindow(DateTime.now()).active && s.festivalGames(DateTime.now())>=3 && s.festivalClaimed!=FestivalWindow(DateTime.now()).key)||s.weeklyRewardReady(DateTime.now())):false,onTap:()=>open(context,e.$1),width:min(118.0,box.maxWidth*.18))])))),
       Positioned(right:8,top:60,width:min(205.0,box.maxWidth*.25),child:_hud(KeyedSubtree(key:const ValueKey('home-event-entry'),child:HomeSummonEventButton(
         hero:s.eventAvailable(DateTime.now()) ? s.eventHero(DateTime.now()) : null,

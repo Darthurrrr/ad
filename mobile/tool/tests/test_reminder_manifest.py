@@ -17,4 +17,13 @@ class ReminderManifestTest(unittest.TestCase):
         actions = {a.get(A+'name') for a in receiver.findall('./intent-filter/action')}
         self.assertTrue({'android.intent.action.BOOT_COMPLETED', 'android.intent.action.MY_PACKAGE_REPLACED', 'android.intent.action.TIMEZONE_CHANGED'} <= actions)
 
+    def test_permission_request_and_notification_test_are_connected(self):
+        java=(ROOT / 'android/app/src/main/java/com/example/lunar_valley/MainActivity.java').read_text()
+        receiver=(ROOT / 'android/app/src/main/java/com/example/lunar_valley/ReminderReceiver.java').read_text()
+        self.assertIn('requestInitialPermission', java)
+        self.assertIn('requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}', java)
+        self.assertIn('testNotification', java)
+        self.assertIn('ACTION_APP_NOTIFICATION_SETTINGS', java)
+        self.assertIn('NotificationManager.IMPORTANCE_NONE', receiver)
+
 if __name__ == '__main__': unittest.main()
