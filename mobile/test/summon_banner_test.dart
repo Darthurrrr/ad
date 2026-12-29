@@ -11,6 +11,15 @@ class Zero implements Random {
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(()=>SharedPreferences.setMockInitialValues({}));
+  test('removed owl is compensated once and replaced safely', () async {
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString(ValleyState.key,jsonEncode({'owned':['aurora_owl','shadow_cat'],'activePet':'aurora_owl','avatar':'assets/pets/aurora_owl_form1.png','progress':{'aurora_owl':{'level':5,'xp':0,'stage':1}},'gems':5}));
+    var state=ValleyState(prefs)..load();
+    expect(state.gems,65);expect(state.owned,['shadow_cat']);expect(state.activePet,'shadow_cat');
+    expect(state.avatar,'assets/streak/main_avatar.png');expect(state.progress.containsKey('aurora_owl'),isFalse);
+    await Future<void>.delayed(Duration.zero);
+    state=ValleyState(prefs)..load();expect(state.gems,65);
+  });
   test('removed companions and decorations migrate once',() async {
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString(ValleyState.key,jsonEncode({'owned':['leaf_spirit','phoenix','shadow_cat'],'activePet':'leaf_spirit','avatar':'assets/pets/leaf_spirit_form1.png','progress':{'leaf_spirit':{'level':30,'xp':0,'stage':1}},'gems':5,'inventory':{'trail':1,'placed_lantern':1}}));

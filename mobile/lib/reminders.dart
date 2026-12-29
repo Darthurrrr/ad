@@ -29,6 +29,22 @@ class ReminderService {
     try {return await _channel.invokeMethod<bool>('requestPermission') ?? false;}
     on PlatformException {return false;} on MissingPluginException {return false;}
   }
+  /// Null means no system prompt was necessary (older Android or already granted).
+  static Future<bool?> requestInitialPermission() async {
+    if(!supported) return null;
+    try {return await _channel.invokeMethod<bool>('requestInitialPermission');}
+    on PlatformException {return null;} on MissingPluginException {return null;}
+  }
+  static Future<bool> testNotification() async {
+    if(!supported) return false;
+    try {return await _channel.invokeMethod<bool>('testNotification') ?? false;}
+    on PlatformException {return false;} on MissingPluginException {return false;}
+  }
+  static Future<void> openSettings() async {
+    if(!supported) return;
+    try {await _channel.invokeMethod<void>('openSettings');}
+    on PlatformException catch (_) {} on MissingPluginException catch (_) {}
+  }
   static Future<void> sync(ValleyState state) async {
     if(!supported) return;
     try {await _channel.invokeMethod<void>('sync',ReminderPlan.fromState(state,DateTime.now()).toMap());}

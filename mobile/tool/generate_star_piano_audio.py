@@ -32,17 +32,28 @@ for i,f in enumerate(NOTES):
     save(f'star_note_{i}.wav',note(f,1.6))
     # A long but finite tone, stopped when the player lifts their finger.
     save(f'star_comet_{i}.wav',note(f,5.0,True))
-# 12-second loop: slow pads and quiet sparkling notes in C pentatonic.
-duration=12
-music=[0.0]*(R*duration)
-for i in range(len(music)):
-    t=i/R; envelope=min(1,t/1.5,(duration-t)/1.5)
-    music[i]=envelope*.025*sum(math.sin(2*math.pi*f*t) for f in (130.81,164.81,196.0))
-for k,f in enumerate([523.25,659.25,783.99,659.25,440,523.25,659.25,587.33]):
-    n=note(f,1.8)
-    start=int((.4+k*1.4)*R)
-    for j,x in enumerate(n):
-        if start+j<len(music):music[start+j]+=x*.12
-fade=int(.3*R)
-for i in range(fade): music[-1-i]*=i/fade
+# A 21-second, 0.7-second-beat accompaniment aligned to the chart.
+# Gentle chord changes and low arpeggios leave space for the player's notes.
+duration=21.0
+music=[0.0]*int(R*duration)
+chords=[(130.81,164.81,196.00),(110.00,130.81,164.81),
+        (87.31,130.81,174.61),(98.00,123.47,146.83),(130.81,164.81,196.00)]
+for bar,chord in enumerate(chords):
+    start=bar*4.2
+    for i in range(int(R*4.2)):
+        t=i/R; at=int(start*R)+i
+        if at>=len(music): break
+        envelope=min(1,t/1.0,(4.2-t)/1.0)
+        music[at]+=.018*envelope*sum(math.sin(2*math.pi*f*t)+.16*math.sin(2*math.pi*f*2*t) for f in chord)
+    for beat in range(6):
+        freq=chord[[0,1,2,1,2,1][beat]]*2
+        tone=note(freq,1.25)
+        at=int((start+beat*.7)*R)
+        for j,x in enumerate(tone):
+            if at+j<len(music):music[at+j]+=x*.11
+# Short fades at the loop boundary prevent clicks.
+fade=int(.5*R)
+for i in range(fade):
+    music[i]*=i/fade
+    music[-1-i]*=i/fade
 save('star_piano_music.wav',music)

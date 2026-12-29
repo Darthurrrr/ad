@@ -82,7 +82,7 @@ const eggChances = [57, 44, 32, 20, 0];
 int hatchesUntilGuarantee(int completed, int period) => period - completed % period;
 
 
-const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
+const removedPetCompensation = {'aurora_owl':60,'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
 const featuredPets = ['stella','kitsune','fenrir','daffnia','leviathan'];
 // A fixed shuffled order and global UTC anchor keep the offline cycle identical.
 const eventCycle = ['daffnia','leviathan','stella'];
@@ -169,7 +169,7 @@ class ValleyState extends ChangeNotifier {
   int coins = 120, gems = 60, eggs = 0, tier = 0, hits = 0;
   int playerLevel = 1, playerXp = 0, gamesPlayed = 0, lastAccuracy = 0, bestReaction = 0, affection = 0;
   String name = 'Артур', activePet = 'shadow_cat', avatar = 'assets/streak/main_avatar.png';
-  bool sound = true, music = true, particles = true, backgroundMotion = true, remindersEnabled = false, dailyClaimed = false, mailClaimed = false;
+  bool sound = true, music = true, particles = true, backgroundMotion = true, remindersEnabled = false, notificationPrompted = false, dailyClaimed = false, mailClaimed = false;
   List<String> owned = ['shadow_cat'], claimedQuests = [];
   String festivalClaimed = '';
   int checkinDay=0; String checkinLast='', weeklyClaimed='', dailyQuestClaimed='';
@@ -325,6 +325,10 @@ class ValleyState extends ChangeNotifier {
   double boostMultiplier = 1;
   String boostExpires = '';
   DateTime? get lastLogin => DateTime.tryParse(lastLoginDay);
+  bool streakSavedToday(DateTime now) {
+    final last=lastLogin;
+    return loginStreak>0 && last!=null && last.year==now.year && last.month==now.month && last.day==now.day;
+  }
   DateTime? get streakDeadline {
     final day=lastLogin;
     if(day==null || loginStreak==0) return null;
@@ -422,7 +426,7 @@ class ValleyState extends ChangeNotifier {
       playerLevel=m['playerLevel']??1; playerXp=m['playerXp']??0; gamesPlayed=m['gamesPlayed']??0;
       lastAccuracy=m['lastAccuracy']??0; bestReaction=m['bestReaction']??0; affection=m['affection']??0;
       name=m['name']??name; activePet=m['activePet']??activePet; avatar=m['avatar']??avatar;
-      sound=m['sound']??true; music=m['music']??true; particles=m['particles']??true; backgroundMotion=m['backgroundMotion'] as bool? ?? true; remindersEnabled=m['remindersEnabled'] as bool? ?? false;
+      sound=m['sound']??true; music=m['music']??true; particles=m['particles']??true; backgroundMotion=m['backgroundMotion'] as bool? ?? true; remindersEnabled=m['remindersEnabled'] as bool? ?? false; notificationPrompted=m['notificationPrompted'] as bool? ?? false;
       dailyClaimed=m['dailyClaimed']??false; mailClaimed=m['mailClaimed']??false;
       checkinDay=((m['checkinDay'] as int?)??0).clamp(0,7).toInt();checkinLast=m['checkinLast']??'';weeklyClaimed=m['weeklyClaimed']??'';dailyQuestClaimed=m['dailyQuestClaimed']??'';
       final oldOwned=List<String>.from(m['owned']??owned);
@@ -456,7 +460,7 @@ class ValleyState extends ChangeNotifier {
     prefs.setString(key, jsonEncode({'coins':coins,'gems':gems,'eggs':eggs,'tier':tier,'hits':hits,
       'playerLevel':playerLevel,'playerXp':playerXp,'gamesPlayed':gamesPlayed,'lastAccuracy':lastAccuracy,
       'bestReaction':bestReaction,'affection':affection,'name':name,'activePet':activePet,'avatar':avatar,
-      'sound':sound,'music':music,'particles':particles,'backgroundMotion':backgroundMotion,'remindersEnabled':remindersEnabled,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
+      'sound':sound,'music':music,'particles':particles,'backgroundMotion':backgroundMotion,'remindersEnabled':remindersEnabled,'notificationPrompted':notificationPrompted,'dailyClaimed':dailyClaimed,'mailClaimed':mailClaimed,
       'checkinDay':checkinDay,'checkinLast':checkinLast,'weeklyClaimed':weeklyClaimed,'dailyQuestClaimed':dailyQuestClaimed,
       'summonRemaining':summonRemaining,'summonFeatured':summonFeatured,'summonHistory':summonHistory,'classicHatches':classicHatches,'eventHatches':eventHatches,'eventBannerUntil':eventBannerUntil,'journeyRewardBaseline':journeyRewardBaseline,'journeyRewardsClaimed':journeyRewardsClaimed,
       'mailReceivedAt':mailReceivedAt,'claimedUpdateMail':claimedUpdateMail,'birthdayMailClaimed':birthdayMailClaimed,'redeemedPromos':redeemedPromos,'readMail':readMail,'deletedMail':deletedMail,'updateMailClaimed':updateMailClaimed,'reactionsUpdateMailClaimed':reactionsUpdateMailClaimed,'layeredValleyMailClaimed':layeredValleyMailClaimed,'underwaterDepthMailClaimed':underwaterDepthMailClaimed,'sunlitRefinementMailClaimed':sunlitRefinementMailClaimed,'journeyDepthMailClaimed':journeyDepthMailClaimed,'owned':owned,'progress':progress,'inventory':inventory,'claimedQuests':claimedQuests,'history':history,'festivalClaimed':festivalClaimed,'profileRegistered':profileRegistered,'prologueStarted':prologueStarted,'prologueComplete':prologueComplete,'legacyRegistration':legacyRegistration,'prologueStep':prologueStep,'prologueVersion':2,'journeyCompleted':journeyCompleted,'journeyChestClaimed':journeyChestClaimed,'loginStreak':loginStreak,'lastLoginDay':lastLoginDay,'boostMultiplier':boostMultiplier,'boostExpires':boostExpires}));

@@ -8,10 +8,11 @@ import 'app_theme.dart';
 import 'game_logic.dart';
 import 'training_music_scope.dart';
 import 'star_piano.dart';
+import 'training_design.dart';
 
 class GameInfo { const GameInfo(this.id,this.icon,this.title,this.tag,this.description); final String id,icon,title,tag,description; }
 const games=[
-  GameInfo('star_piano','♫','Звёздное пианино','Музыкальное внимание','Нажимай ноты на светящейся дуге и веди длинные ноты по линии.'),
+  GameInfo('star_piano','♫','Звёздное пианино','Музыкальное внимание','Лови ноты на светящейся линии, длинные удерживай.'),
   GameInfo('orbit','◉','Лунный след','Зрительное слежение','Запомни отмеченный кристалл и найди его после перемешивания.'),
   GameInfo('echo','♫','Эхо-перехват','Слуховое внимание','Перехватывай восходящее двухнотное эхо, но не одиночный тон.'),
   GameInfo('wind','➤','Курьер ветра','Скорость и моторный ответ','Проводи пальцем в сторону яркого порыва.'),
@@ -234,29 +235,27 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if(widget.game.id=='star_piano') return StarPianoScreen(state:widget.state,random:widget.random);
     final accuracy=(100*correct/max(1,correct+errors)).round();
     final progress=widget.game.id=='schulte'?next-1:round;
-    return Scaffold(body:Stack(fit:StackFit.expand,children:[
-      ParallaxBackground(asset:'assets/backgrounds/sakura_valley.jpg',enabled:widget.state.backgroundMotion),Container(color:const Color(0xd9181030)),
-      if(widget.state.particles) const SparkleField(color:Color(0xffdec9ff),count:7),
-      SafeArea(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),child:ValleyPanel(art:'assets/backgrounds/training_art.jpg',backgroundMotion:widget.state.backgroundMotion,padding:const EdgeInsets.symmetric(horizontal:16,vertical:10),child:Column(children:[
-        Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),Expanded(child:Text(widget.game.title,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold,color:ValleyColors.gold))),const SizedBox(width:8),Text(finished?'Итог':started?'$progress / $total':'',style:const TextStyle(fontWeight:FontWeight.bold))]),
-        if(started&&!finished) LinearProgressIndicator(value:progress/total,minHeight:3,color:ValleyColors.gold,backgroundColor:const Color(0xff4c3b62)),
-        Expanded(child:LayoutBuilder(builder:(context,box){
-          if(!started || finished) return SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Container(width:66,height:66,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const RadialGradient(colors:[Color(0xff8063a7),Color(0xff3b2858)]),border:Border.all(color:ValleyColors.gold),boxShadow:const [BoxShadow(color:Color(0x66bd98ed),blurRadius:16)]),child:Text(finished?'✦':widget.game.icon,style:const TextStyle(fontSize:36,color:ValleyColors.gold))),
-            Text(finished?'$accuracy%':widget.game.tag,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
-            const SizedBox(height:5),
-            Text(finished?'Верно: $correct · Ошибки: $errors · Средний ответ: ${times.isEmpty?'—':'${(times.reduce((a,b)=>a+b)/times.length).round()} мс'}':widget.game.description,textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
-            if(finished) Text(journeyAwarded?'Опыт начислен · за прохождение узла +1 ♦':'Опыт игрока и питомца начислен.',textAlign:TextAlign.center),
-            if(!started && widget.game.id=='echo' && widget.state.sound) Wrap(alignment:WrapAlignment.center,spacing:8,children:[TextButton(onPressed:()=>widget.play('echo_target'),child:const Text('♫ Послушать цель')),TextButton(onPressed:()=>widget.play('echo_decoy'),child:const Text('♪ Послушать помеху'))]),
-            if(!started && widget.game.id=='echo' && !widget.state.sound) TextButton(onPressed:(){widget.state.sound=true;widget.state.update();setState((){});},child:const Text('Включить звук для этой игры')),
-            const SizedBox(height:6),FilledButton(onPressed:widget.game.id=='echo'&&!widget.state.sound?null:begin,child:Text(finished?'Повторить':'Начать')),
-          ])));
-          return gameBody(box);
-        })),
-        SizedBox(height:22,child:Text(feedback,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:ValleyColors.gold))),
-      ]))))
-    ]));
+    final accent=trainingAccent(widget.game.id);
+    return Scaffold(body:TrainingStage(accent:accent,particles:widget.state.particles,backgroundMotion:widget.state.backgroundMotion,child:Column(children:[
+      TrainingHeader(title:widget.game.title,accent:accent,status:finished?'Итог':started?'$progress / $total':'',onBack:()=>Navigator.pop(context)),
+      if(started&&!finished) ClipRRect(borderRadius:BorderRadius.circular(5),child:LinearProgressIndicator(value:progress/total,minHeight:4,color:accent,backgroundColor:const Color(0x664f4b70))),
+      Expanded(child:LayoutBuilder(builder:(context,box){
+        if(!started || finished) return SingleChildScrollView(child:ConstrainedBox(constraints:BoxConstraints(minHeight:box.maxHeight),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:600),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          TrainingEmblem(icon:finished?'✦':widget.game.icon,accent:accent),
+          const SizedBox(height:4),Text(finished?'$accuracy%':widget.game.tag,textAlign:TextAlign.center,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          Text(finished?'Верно: $correct · Ошибки: $errors · Средний ответ: ${times.isEmpty?'—':'${(times.reduce((a,b)=>a+b)/times.length).round()} мс'}':widget.game.description,textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
+          if(finished) Text(journeyAwarded?'Опыт начислен · за прохождение узла +1 ♦':'Опыт игрока и питомца начислен.',textAlign:TextAlign.center),
+          if(!started && widget.game.id=='echo' && widget.state.sound) Wrap(alignment:WrapAlignment.center,spacing:8,children:[TextButton(onPressed:()=>widget.play('echo_target'),child:const Text('♫ Послушать цель')),TextButton(onPressed:()=>widget.play('echo_decoy'),child:const Text('♪ Послушать помеху'))]),
+          if(!started && widget.game.id=='echo' && !widget.state.sound) TextButton(onPressed:(){widget.state.sound=true;widget.state.update();setState((){});},child:const Text('Включить звук для этой игры')),
+          const SizedBox(height:6),FilledButton(onPressed:widget.game.id=='echo'&&!widget.state.sound?null:begin,child:Text(finished?'Повторить':'Начать')),
+        ])))));
+        return gameBody(box);
+      })),
+      SizedBox(height:22,child:Text(feedback,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:accent,fontWeight:FontWeight.w600))),
+    ])));
   }
+
   Widget gameBody(BoxConstraints box){
     switch(widget.game.id){
       case 'fireflies':
@@ -268,7 +267,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               key:ValueKey('firefly-$i'),onTap:locked?null:()=>answer(i==target),
               child:Center(child:AnimatedContainer(
                 duration:const Duration(milliseconds:200),width:40,height:40,alignment:Alignment.center,
-                decoration:BoxDecoration(shape:BoxShape.circle,color:i==target?const Color(0xffddc750):const Color(0x334c527d),boxShadow:i==target?const [BoxShadow(color:Color(0xccfff7ac),blurRadius:15)]:[]),
+                decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:i==target?const [Color(0xfffff4b4),Color(0xffdba94f),Color(0xff786048)]:const [Color(0x665e618a),Color(0x4430284e)]),border:Border.all(color:i==target?const Color(0xffffecae):const Color(0x667f79a4)),boxShadow:i==target?const [BoxShadow(color:Color(0xaaffdf80),blurRadius:18,spreadRadius:3)]:[]),
                 child:Text(i==target?'✺':'·',style:const TextStyle(color:Colors.white,fontSize:24)),
               )),
             )),
@@ -281,7 +280,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
             crossAxisCount:3,physics:const NeverScrollableScrollPhysics(),
             children:List.generate(9,(i)=>InkWell(
               key:ValueKey('constellation-$i'),onTap:showTarget || locked?null:()=>answer(i==target),
-              child:Center(child:Text(showTarget && i==target?'✦':'✧',style:TextStyle(fontSize:32,color:showTarget && i==target?ValleyColors.gold:Colors.white70))),
+              child:Center(child:AnimatedContainer(duration:const Duration(milliseconds:200),width:48,height:48,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:showTarget && i==target?const Color(0x668b7451):const Color(0x443b4264),border:Border.all(color:showTarget && i==target?ValleyColors.gold:const Color(0x668d9cbd)),boxShadow:showTarget && i==target?const [BoxShadow(color:Color(0x99ffe4a0),blurRadius:18)]:[]),child:Text(showTarget && i==target?'✦':'✧',style:TextStyle(fontSize:32,color:showTarget && i==target?ValleyColors.gold:Colors.white70)))),
             )),
           )))),
         ]);
@@ -326,7 +325,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       case 'schulte':
         return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           Flexible(child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('Найди: $next',style:const TextStyle(fontSize:18,color:ValleyColors.gold,fontWeight:FontWeight.bold)),Text('Ошибки: $errors'),const Text('По порядку',style:TextStyle(color:ValleyColors.muted))])),
-          Flexible(flex:3,child:AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:5,physics:const NeverScrollableScrollPhysics(),children:order.map((n)=>Padding(padding:const EdgeInsets.all(2),child:InkWell(borderRadius:BorderRadius.circular(8),onTap:n<next?null:(){if(n==next){correct++;reaction();onset=stopwatch.elapsedMilliseconds;widget.play('correct');next++;if(next>25){finish();return;}}else{errors++;widget.play('error');feedback='Следующее число: $next';}setState((){});},child:AnimatedContainer(duration:const Duration(milliseconds:180),alignment:Alignment.center,decoration:BoxDecoration(color:n<next?const Color(0xff383249):const Color(0xff67518a),borderRadius:BorderRadius.circular(8),border:Border.all(color:n<next?Colors.transparent:ValleyColors.border)),child:Text('$n',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold,color:n<next?ValleyColors.muted:Colors.white)))))).toList()))),
+          Flexible(flex:3,child:AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:5,physics:const NeverScrollableScrollPhysics(),children:order.map((n)=>Padding(padding:const EdgeInsets.all(2),child:InkWell(borderRadius:BorderRadius.circular(8),onTap:n<next?null:(){if(n==next){correct++;reaction();onset=stopwatch.elapsedMilliseconds;widget.play('correct');next++;if(next>25){finish();return;}}else{errors++;widget.play('error');feedback='Следующее число: $next';}setState((){});},child:AnimatedContainer(duration:const Duration(milliseconds:180),alignment:Alignment.center,decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:n<next?const [Color(0x99383249),Color(0x99231c37)]:const [Color(0xff766294),Color(0xff44365f)]),borderRadius:BorderRadius.circular(8),border:Border.all(color:n<next?Colors.transparent:ValleyColors.border)),child:Text('$n',style:TextStyle(fontSize:16,fontWeight:FontWeight.bold,color:n<next?ValleyColors.muted:Colors.white)))))).toList()))),
         ]);
       case 'stroop': const names=['КРАСНЫЙ','СИНИЙ','ЗЕЛЁНЫЙ','ЖЁЛТЫЙ'];const labels=['Красный','Синий','Зелёный','Жёлтый'];const colors=[Color(0xfff05a72),Color(0xff57a8f4),Color(0xff4bd49a),Color(0xffffce61)];return Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Text('Выбери цвет букв, а не слово'),Text(names[word],style:TextStyle(fontSize:34,fontWeight:FontWeight.bold,color:colors[ink])),Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:List.generate(4,(i)=>OutlinedButton.icon(onPressed:()=>answer(i==ink),style:OutlinedButton.styleFrom(foregroundColor:ValleyColors.text,backgroundColor:const Color(0xff493562),side:const BorderSide(color:ValleyColors.border),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),icon:Icon(Icons.circle,color:colors[i],size:20),label:Text(labels[i]))))]);
       default:

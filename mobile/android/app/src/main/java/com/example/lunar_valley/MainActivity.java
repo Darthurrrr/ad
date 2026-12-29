@@ -3,6 +3,9 @@ package com.example.lunar_valley;
 import androidx.annotation.NonNull;
 import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.hardware.Sensor;
@@ -39,12 +42,22 @@ public class MainActivity extends FlutterActivity {
             });
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(), "lunar_valley/reminders")
             .setMethodCallHandler((call,result) -> {
-                if(call.method.equals("requestPermission")) {
+                if(call.method.equals("requestPermission") || call.method.equals("requestInitialPermission")) {
+                    if(call.method.equals("requestInitialPermission") && (Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)) {
+                        result.success(null);return;
+                    }
                     if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) {
                         if(permissionResult!=null) {result.error("busy","Permission request already in progress",null);return;}
                         permissionResult=result;
                         requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},NOTIFICATION_PERMISSION);
                     } else result.success(ReminderReceiver.canNotify(this));
+                } else if(call.method.equals("testNotification")) {
+                    result.success(ReminderReceiver.showTest(this));
+                } else if(call.method.equals("openSettings")) {
+                    Intent intent;
+                    if(Build.VERSION.SDK_INT>=26) intent=new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
+                    else intent=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName()));
+                    startActivity(intent);result.success(null);
                 } else if(call.method.equals("sync")) {
                     Boolean enabled=call.argument("enabled");String checkin=call.argument("checkinDay");
                     Number streak=call.argument("streakDeadline"),mail=call.argument("mailDeadline");

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:lunar_valley/model.dart';
 import 'package:lunar_valley/reminders.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -14,6 +16,24 @@ void main() {
     state.remindersEnabled=true;state.update();await Future<void>.delayed(Duration.zero);
     state=ValleyState(prefs)..load();expect(state.remindersEnabled,isTrue);
     state.reset();expect(state.remindersEnabled,isFalse);
+  });
+
+  test('permission, test notification and system settings use native bridge', () async {
+    debugDefaultTargetPlatformOverride=TargetPlatform.android;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    const channel=MethodChannel('lunar_valley/reminders');
+    final calls=<String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,(call) async {
+      calls.add(call.method);
+      if(call.method=='requestInitialPermission' || call.method=='requestPermission' || call.method=='testNotification') return true;
+      return null;
+    });
+    addTearDown(()=>TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel,null));
+    expect(await ReminderService.requestInitialPermission(),isTrue);
+    expect(await ReminderService.requestPermission(),isTrue);
+    expect(await ReminderService.testNotification(),isTrue);
+    await ReminderService.openSettings();
+    expect(calls,['requestInitialPermission','requestPermission','testNotification','openSettings']);
   });
 
   test('plan uses next unclaimed mail, ignores expired or claimed rewards and follows streak', () async {
