@@ -42,7 +42,6 @@ const pets = [
   Pet('tide_wisp', 'Прилив', 'Дух водных брызг', 'rare'),
   Pet('moss_wisp', 'Росток', 'Дух мшистого камня', 'rare'),
   Pet('ember_wisp', 'Уголёк', 'Дух тёплого огня', 'rare'),
-  Pet('aurora_owl', 'Астер', 'Сова лунных созвездий', 'legendary'),
 ];
 // Fixed calendar dates make birthdays stable across reinstalls and years.
 // The two unavailable pets also have dates for older saves that own them.
@@ -56,7 +55,7 @@ const petBirthdays = <String, (int, int)>{
   'leviathan': (7, 5), 'sakura_stag': (4, 12), 'lunar_stag': (9, 30),
   'fenrir': (12, 21), 'velvet_cat': (10, 25), 'wood_mouse': (11, 7),
   'forest_raccoon': (8, 24), 'river_otter': (6, 14), 'water_drop': (3, 5),
-  'tide_wisp': (7, 13), 'moss_wisp': (5, 4), 'ember_wisp': (1, 6), 'aurora_owl': (2, 3),
+  'tide_wisp': (7, 13), 'moss_wisp': (5, 4), 'ember_wisp': (1, 6),
 };
 String birthdayLabel(String id) {
   final date=petBirthdays[id];
@@ -83,7 +82,7 @@ const eggChances = [57, 44, 32, 20, 0];
 int hatchesUntilGuarantee(int completed, int period) => period - completed % period;
 
 
-const removedPetCompensation = {'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
+const removedPetCompensation = {'aurora_owl':60,'starlight_cat':20,'star_wisp':20,'crystal_golem':20,'leaf_spirit':20,'shadow_bat':20,'moon_jelly':60,'phoenix':60};
 const featuredPets = ['stella','kitsune','fenrir','daffnia','leviathan'];
 // A fixed shuffled order and global UTC anchor keep the offline cycle identical.
 const eventCycle = ['daffnia','leviathan','stella'];

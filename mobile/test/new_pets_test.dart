@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lunar_valley/model.dart';
 
@@ -23,15 +22,6 @@ void main(){
       final state=ValleyState(prefs)..eggs=1..tier=1..hits=eggActions[1]-1;
       final reward=state.hitEgg(Pick(i));expect(reward!.pet.summonable,true);
       expect(['moon_rabbit','rain_deer'],isNot(contains(reward.pet.id)));
-    }
-  });
-  test('Aster joins legendary egg pool and all of his sprites exist',() async {
-    final pool=pets.where((p)=>p.rarity=='legendary' && p.summonable && !p.eventOnly).toList();
-    final index=pool.indexWhere((p)=>p.id=='aurora_owl');expect(index,greaterThanOrEqualTo(0));
-    final state=ValleyState(await SharedPreferences.getInstance())..eggs=1..tier=3..hits=eggActions[3]-1;
-    final reward=state.hitEgg(Pick(index));expect(reward?.pet.id,'aurora_owl');expect(state.owned,contains('aurora_owl'));
-    for(final file in ['aurora_owl_form1.png','aurora_owl_form2.png','aurora_owl_form3.png','reward/aurora_owl.png']) {
-      final bytes=await rootBundle.load('assets/pets/$file');expect(bytes.lengthInBytes,greaterThan(100));
     }
   });
   test('all provided creature families have three forms and an egg pool',(){

@@ -19,6 +19,7 @@ const parallaxLayers = <String, String>{
   'assets/backgrounds/egg_opening_user.png': 'egg_opening_user',
   'assets/backgrounds/bg_egg_reveal.png': 'bg_egg_reveal',
   'assets/backgrounds/training_art.jpg': 'training_art',
+  'assets/backgrounds/training_stage.png': 'training_stage',
 };
 
 /// Android gravity sensor; unsupported platforms or missing sensors stay static.
@@ -42,11 +43,16 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
   String? get _scene => parallaxLayers[widget.asset];
   // Travel is a fraction of the shorter viewport side, so a small window
   // cannot expose the edge and a larger screen still shows visible movement.
-  List<(String, double)> get _planes => _scene == 'journey_moonlit'
+  List<(String, double)> get _planes => _scene == 'training_stage'
+    ? const [('far', .025)]
+    : _scene == 'journey_moonlit'
     ? const [('far', .009), ('middle', .037), ('front', .064)]
     : _scene == 'sunlit_valley' || _scene == 'underwater' || _scene == 'sakura_valley' || _scene == 'quest_moon_valley'
       ? const [('far', .012), ('middle', .018), ('front', .060)]
       : const [('far', .012), ('middle', .033), ('front', .060)];
+
+  String _layerAsset(String scene, String layer) => scene == 'training_stage'
+    ? widget.asset : 'assets/parallax/${scene}_$layer.png';
 
   @override void initState() { super.initState(); final lifecycle = WidgetsBinding.instance.lifecycleState; _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed; WidgetsBinding.instance.addObserver(this); }
   @override void didChangeDependencies() {
@@ -80,7 +86,7 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
     final scene = _scene!;
     var failed = false;
     await Future.wait([for (final layer in _planes)
-      precacheImage(AssetImage('assets/parallax/${scene}_${layer.$1}.png'), context,
+      precacheImage(AssetImage(_layerAsset(scene, layer.$1)), context,
         onError: (_, __) { failed = true; })]);
     if (!mounted || generation != _generation) return;
     _preparing = false;
@@ -123,7 +129,7 @@ class _ParallaxBackgroundState extends State<ParallaxBackground> with WidgetsBin
           Positioned.fill(child: Transform.translate(
             key: ValueKey('parallax-${layer.$1}'),
             offset: Offset(-_tilt.dx * layer.$2 * extent, _tilt.dy * layer.$2 * extent * .55),
-            child: Transform.scale(scale: 1.06, child: Image.asset('assets/parallax/${scene}_${layer.$1}.png', fit: BoxFit.cover, alignment: widget.alignment)),
+            child: Transform.scale(scale: 1.06, child: Image.asset(_layerAsset(scene, layer.$1), fit: BoxFit.cover, alignment: widget.alignment)),
           )),
           if (layer.$1 == 'far' && widget.skyEffect != null)
             Positioned.fill(child:IgnorePointer(child:widget.skyEffect!)),

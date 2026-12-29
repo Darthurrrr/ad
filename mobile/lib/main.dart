@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'model.dart';
 import 'reminders.dart';
 import 'games.dart';
+import 'training_design.dart';
 import 'effects.dart';
 import 'pet_blink_face.dart';
 import 'pet_sounds.dart';
@@ -405,13 +406,14 @@ class _GameChoiceCardState extends State<_GameChoiceCard> {
   bool pressed=false;
   @override Widget build(BuildContext context) {
     final g=widget.game;
-    return Card(margin:const EdgeInsets.only(bottom:8),child:InkWell(borderRadius:BorderRadius.circular(14),onTap:widget.onTap,onHighlightChanged:(value)=>setState(()=>pressed=value),child:Stack(children:[
+    final accent=trainingAccent(g.id);
+    return Container(margin:const EdgeInsets.only(bottom:8),decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xee33264c),Color(0xee201c3a)]),border:Border.all(color:accent.withValues(alpha:.42)),boxShadow:const [BoxShadow(color:Color(0x330a071b),blurRadius:8,offset:Offset(0,3))]),child:Material(color:Colors.transparent,child:InkWell(borderRadius:BorderRadius.circular(14),onTap:widget.onTap,onHighlightChanged:(value)=>setState(()=>pressed=value),child:Stack(children:[
       Padding(padding:const EdgeInsets.all(12),child:Row(children:[
-        Container(width:48,height:48,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xff4c3668),border:Border.all(color:ValleyColors.gold)),child:Text(g.icon,style:const TextStyle(fontSize:25,color:ValleyColors.gold))),
-        const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(g.title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),Text(g.description,style:const TextStyle(color:ValleyColors.muted,fontSize:13)),Text(g.tag,style:const TextStyle(color:Color(0xffb6e7df),fontSize:12,fontWeight:FontWeight.bold))])),const Icon(Icons.chevron_right,color:ValleyColors.gold),
+        Container(width:48,height:48,alignment:Alignment.center,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[accent.withValues(alpha:.4),const Color(0xff302543)]),border:Border.all(color:accent.withValues(alpha:.8))),child:Text(g.icon,style:TextStyle(fontSize:25,color:accent))),
+        const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(g.title,style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),Text(g.description,style:const TextStyle(color:ValleyColors.muted,fontSize:13)),Text(g.tag,style:TextStyle(color:accent,fontSize:12,fontWeight:FontWeight.bold))])),const Icon(Icons.chevron_right,color:ValleyColors.gold),
       ])),
       if(widget.particles && pressed) const Positioned.fill(child:SparkleField(color:Color(0xffffedc2),count:5)),
-    ])));
+    ]))));
   }
 }
 

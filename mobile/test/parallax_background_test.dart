@@ -11,12 +11,18 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('all prepared scene layers are bundled', () async {
-    for (final name in parallaxLayers.values) {
+    for (final name in parallaxLayers.values.where((name)=>name!='training_stage')) {
       for (final layer in ['far', 'middle', 'front']) {
         final bytes = await rootBundle.load('assets/parallax/${name}_$layer.png');
         expect(bytes.lengthInBytes, greaterThan(1000));
       }
     }
+  });
+
+  test('training stage uses its original image as a single moving plane', () async {
+    expect(parallaxLayers['assets/backgrounds/training_stage.png'],'training_stage');
+    final bytes=await rootBundle.load('assets/backgrounds/training_stage.png');
+    expect(bytes.lengthInBytes,greaterThan(1000));
   });
 
   test('every current full-screen background has prepared planes', () {
@@ -45,6 +51,22 @@ void main() {
     state.reset();expect(state.backgroundMotion, true);
   });
 
+  testWidgets('training stage moves as one image and honours reduced motion', (tester) async {
+    final samples=StreamController<Offset>.broadcast(sync:true);
+    addTearDown(samples.close);
+    Future<void> show(bool enabled) => tester.pumpWidget(MaterialApp(home:ParallaxBackground(
+      asset:'assets/backgrounds/training_stage.png',enabled:enabled,samples:samples.stream)));
+    await show(true);
+    for(var i=0;i<50 && !samples.hasListener;i++) {await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:30)));await tester.pump(const Duration(milliseconds:100));}
+    expect(samples.hasListener,isTrue);
+    samples.add(Offset.zero);await tester.pump();samples.add(const Offset(4,2));await tester.pump();
+    final transform=tester.widget<Transform>(find.byKey(const ValueKey('parallax-far'))).transform;
+    expect(transform.entry(0,3).abs(),greaterThan(0));
+    expect(find.byKey(const ValueKey('parallax-front')),findsNothing);
+    await show(false);await tester.pump();expect(samples.hasListener,isFalse);
+    expect(find.byKey(const ValueKey('home-background-art')),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('tilt moves the three planes at different speeds and disabling restores art', (tester) async {
     final samples = StreamController<Offset>.broadcast(sync:true);
     addTearDown(samples.close);

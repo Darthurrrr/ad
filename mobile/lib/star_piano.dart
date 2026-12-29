@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'app_theme.dart';
 import 'model.dart';
 import 'training_music_scope.dart';
+import 'training_design.dart';
 
 /// Separate voices let notes overlap the backing track without ducking it.
 abstract class StarPianoAudio {
@@ -143,14 +144,14 @@ class _StarPianoScreenState extends State<StarPianoScreen> with SingleTickerProv
   @override void dispose(){clock.dispose();if(started&&!finished)pianoMusic?.call(false);widget.state.removeListener(_settingsChanged);WidgetsBinding.instance.removeObserver(this);audio.stopAll();audio.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final accuracy=(100*correct/math.max(1,correct+errors)).round();
-    return Scaffold(body:DecoratedBox(decoration:const BoxDecoration(image:DecorationImage(image:AssetImage('assets/backgrounds/star_piano_scene.png'),fit:BoxFit.cover,colorFilter:ColorFilter.mode(Color(0x440a0818),BlendMode.darken))),child:SafeArea(child:Padding(padding:const EdgeInsets.all(10),child:Column(children:[
-      Row(children:[TextButton.icon(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back),label:const Text('В долину')),const Expanded(child:Text('ЗВЁЗДНОЕ ПИАНИНО',textAlign:TextAlign.center,style:TextStyle(color:ValleyColors.gold,fontSize:18,fontWeight:FontWeight.bold))),Text(started&&!finished?'✦ $correct':'')]),
+    return Scaffold(body:TrainingStage(art:'assets/backgrounds/star_piano_scene.png',accent:trainingAccent('star_piano'),particles:widget.state.particles,backgroundMotion:widget.state.backgroundMotion,child:Column(children:[
+      TrainingHeader(title:'Звёздное пианино',accent:trainingAccent('star_piano'),status:started&&!finished?'✦ $correct':'',onBack:()=>Navigator.pop(context)),
       Expanded(child:!started||finished?Center(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Text('♫  ✦',style:TextStyle(color:ValleyColors.gold,fontSize:48)),Text(finished?'Поймано: $correct / ${pianoChart.length} · $accuracy%':'Нажимай на дорожку, когда нота достигнет светящейся линии. Цветную ноту удерживай на месте.',textAlign:TextAlign.center),
+        TrainingEmblem(icon:'♫',accent:trainingAccent('star_piano')),const SizedBox(height:6),Text(finished?'Поймано: $correct / ${pianoChart.length} · $accuracy%':'Нажимай на дорожку, когда нота достигнет светящейся линии. Цветную ноту удерживай на месте.',textAlign:TextAlign.center),
         const SizedBox(height:8),Text(finished?'Опыт игрока и питомца начислен.':'Ноты звучат поверх музыки. Пропуски не заканчивают игру.',textAlign:TextAlign.center,style:const TextStyle(color:ValleyColors.muted)),
         const SizedBox(height:10),FilledButton(onPressed:begin,child:Text(finished?'Повторить':'Начать')),
       ]))):LayoutBuilder(builder:(context,box){final size=Size(box.maxWidth,box.maxHeight);fieldSize=size;return ClipRRect(borderRadius:BorderRadius.circular(18),child:Listener(key:const ValueKey('star-piano-field'),behavior:HitTestBehavior.opaque,onPointerDown:(e)=>down(e,size),onPointerMove:(e)=>move(e,size),onPointerUp:up,onPointerCancel:up,child:CustomPaint(painter:_PianoPainter(time,done,holding),size:Size.infinite)));})),
-    ])))));
+    ])));
   }
 }
 

@@ -9,6 +9,6 @@ const petSounds = <String, String>{
   'aurora_stag':'pet_aurora', 'sakura_stag':'pet_sakura', 'lunar_stag':'pet_lunaria',
   'moss_wisp':'pet_moss_wisp', 'daffnia':'pet_daffnia',
   'ember_wisp':'pet_ember_wisp', 'flamme':'pet_flamme', 'leviathan':'pet_leviathan',
-  'aurora_owl':'pet_aurora_owl', 'stella':'pet_bird', 'dusk_moth':'pet_moth', 'fenrir':'fenrir_bark',
+  'stella':'pet_bird', 'dusk_moth':'pet_moth', 'fenrir':'fenrir_bark',
 };
 String petInteractionSound(String id) => petSounds[id] ?? 'pet_cuddle';
